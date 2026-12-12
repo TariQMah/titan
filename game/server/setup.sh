@@ -19,7 +19,11 @@
 # Per-server settings: /etc/titan/server.env (created with defaults on the first run, never
 # overwritten; new keys are appended). Rotation: /etc/titan/mapcycle.txt. Admins (SteamID64, one per
 # line): /srv/titan/admins/titan-admins.list. Secrets stay in /srv/titan/secrets (root, 600).
-# Nothing here opens ports: the cloud firewall (Azure NSG) allows UDP 27015 and SSH from the office only.
+# Nothing here opens ports: the cloud firewall (Azure NSG) must allow only UDP on the game port, and
+# SSH only from admin addresses. No TCP rule for the game port: RCON listens on TCP there.
+#
+# Production: pin the ref (TITAN_REF=<sha> or --ref <sha>, and the curl URL at that sha), so a push
+# to main does not reach a game server's root shell on its next setup run.
 set -euo pipefail
 
 REPO_URL=${TITAN_REPO_URL:-https://github.com/titantf/titan.git}
@@ -46,6 +50,11 @@ ENV=/etc/titan/server.env
 LOG=$R/setup.log
 mkdir -p "$R" /etc/titan
 say() { echo "$(TZ=Asia/Singapore date '+%F %T') SGT setup: $*" | tee -a "$LOG"; }
+# Write stdin to $1 (mode $2) as the tf2 user, through a temp file and mv -T: the game's folders
+# belong to tf2, so root never writes, chmods or chowns through a link tf2 could have put there.
+tf2_write() { sudo -u tf2 sh -c 'umask 077; t=$(mktemp "$1.XXXXXX") && cat > "$t" && chmod "$2" "$t" && mv -fT "$t" "$1"' sh "$1" "$2"; }
+# Copy files into a tf2 folder: install removes what is at the target first (no write through a link).
+tf2_install() { install -o tf2 -g tf2 -m 644 "$@"; }
 
 # ------------------------------------------------------------------ 0. run from the checkout
 # Piped from curl or started from an old copy: get the repo first, then run its setup.sh.
@@ -78,7 +87,7 @@ TITAN_PORT=27015
 TITAN_MAXPLAYERS=24
 TITAN_MAP=ctf_2fort
 # titan-* plugins to compile and load (game/plugins.txt names). Without a Game API key only this set
-# is safe (Engineer 2, 12 Dec 2026): no broken menus; titan-admin must stay out (it kicks everyone).
+# is safe: no broken menus; titan-admin must stay out (it kicks everyone).
 TITAN_PLUGINS="titan-api titan-law titan-server titan-chat titan-maps titan-seasonal titan-mvm"
 # Stock SourceMod plugins to load (game/vendor/stock-plugins.json "keep", plus the map vote set).
 TITAN_SM_STOCK="admin-flatfile adminmenu antiflood basebans basechat basecomm basecommands basetriggers basevotes funcommands funvotes nextmap playercommands reservedslots sounds mapchooser nominations rockthevote"
@@ -87,6 +96,7 @@ TITAN_FASTDL_MAPS=https://zeus.titan.tf/tf/maps/
 TITAN_MAP_CAP_GB=15
 TITAN_MIN_FREE_PCT=20
 TITAN_MAP_MAX_MB=600
+TITAN_MAP_MAX_BSP_MB=2048
 TITAN_MAPFETCH_PORT=27080
 # 1 = titan-lock holds sv_cheats, sv_allowupload, sv_allowdownload 0 and map server commands off
 # (titan-server turns uploads, downloads and point_servercommand on). 0 only for a production server.
@@ -139,7 +149,8 @@ say "TF2 $(grep -m1 PatchVersion $TF/steam.inf | tr -dc '0-9.')"
 export VENDOR_CACHE=$R/vendor-cache
 bash "$G/scripts/vendor.sh" install "$TF" >>"$LOG" 2>&1 || { say "vendor install FAILED (see $LOG)"; exit 1; }
 # Metamod loads SourceMod through this file; vendor.sh copies only the metamod binaries, not it.
-printf '"Metamod Plugin"\n{\n\t"alias"\t\t"sourcemod"\n\t"file"\t\t"addons/sourcemod/bin/sourcemod_mm"\n}\n' > "$TF/addons/metamod/sourcemod.vdf"
+chown tf2:tf2 "$TF/addons/metamod"
+printf '"Metamod Plugin"\n{\n\t"alias"\t\t"sourcemod"\n\t"file"\t\t"addons/sourcemod/bin/sourcemod_mm"\n}\n' | tf2_write "$TF/addons/metamod/sourcemod.vdf" 644
 
 # ------------------------------------------------------------------ 4. plugins
 BUILD=$R/build
@@ -167,19 +178,20 @@ echo "$COMMIT" > "$BUILD/COMMIT"
 
 # install: titan plugins + chosen stock plugins; everything else goes to plugins/disabled
 mkdir -p "$SM/plugins/disabled" "$SM/data/sqlite" "$SM/configs/titan" "$SM/gamedata"
+chown -R tf2:tf2 "$TF/addons" "$TF/cfg"   # -R does not follow links
 want=" titan-mapfetch.smx "
-for f in "$BUILD"/plugins/*.smx; do cp -f "$f" "$SM/plugins/"; want+="$(basename "$f") "; done
+for f in "$BUILD"/plugins/*.smx; do tf2_install "$f" "$SM/plugins/"; want+="$(basename "$f") "; done
 for p in $TITAN_SM_STOCK; do
 	s=$BUILD/sm/addons/sourcemod/plugins/$p.smx
 	[[ -f $s ]] || s=$BUILD/sm/addons/sourcemod/plugins/disabled/$p.smx   # mapchooser, nominations, rockthevote ship here
-	[[ -f $s ]] &&{ cp -f "$s" "$SM/plugins/"; want+="$p.smx "; } || say "stock plugin $p not in SourceMod: skipped"
+	[[ -f $s ]] && { tf2_install "$s" "$SM/plugins/"; want+="$p.smx "; } || say "stock plugin $p not in SourceMod: skipped"
 done
 for f in "$SM"/plugins/*.smx; do
 	[[ $want == *" $(basename "$f") "* ]] || { mv -f "$f" "$SM/plugins/disabled/"; say "disabled $(basename "$f")"; }
 done
 # data the titan plugins read (never api.cfg / secrets.cfg: those hold the key, see the key slot below)
-cp -f "$G/tf/addons/sourcemod/gamedata/tf2.titan.txt" "$SM/gamedata/"
-cp -f "$G/tf/addons/sourcemod/configs/titan/bootstrap.default.json" "$G/tf/addons/sourcemod/configs/titan/precache.default.txt" "$SM/configs/titan/"
+tf2_install "$G/tf/addons/sourcemod/gamedata/tf2.titan.txt" "$SM/gamedata/"
+tf2_install "$G/tf/addons/sourcemod/configs/titan/bootstrap.default.json" "$G/tf/addons/sourcemod/configs/titan/precache.default.txt" "$SM/configs/titan/"
 cp -rn "$BUILD/sm/addons/sourcemod/translations/." "$SM/translations/" 2>/dev/null || true
 cp -rn "$BUILD/sm/addons/sourcemod/configs/." "$SM/configs/" 2>/dev/null || true   # stock defaults only where missing
 cp -rn "$BUILD/sm/cfg/sourcemod" "$TF/cfg/" 2>/dev/null || true
@@ -190,9 +202,8 @@ mkdir -p "$S" "$R/admins" "$R/state"; chmod 700 "$S"
 umask 077
 # (not tr </dev/urandom | head: tr dies of SIGPIPE and pipefail stops the script)
 [[ -s $S/rcon ]] || python3 -c 'import secrets; print(secrets.token_hex(16), end="")' > "$S/rcon"
-[[ -e $S/join ]] || : > "$S/join"   # empty = open server, no join password (Jia Wei, 12 Dec 2026)
-{ echo "sv_password \"$(cat "$S/join")\""; echo "rcon_password \"$(cat "$S/rcon")\""; } > "$TF/cfg/titan-secrets.cfg"
-chown tf2:tf2 "$TF/cfg/titan-secrets.cfg"; chmod 600 "$TF/cfg/titan-secrets.cfg"
+[[ -e $S/join ]] || : > "$S/join"   # empty = open server, no join password
+{ echo "sv_password \"$(cat "$S/join")\""; echo "rcon_password \"$(cat "$S/rcon")\""; } | tf2_write "$TF/cfg/titan-secrets.cfg" 600
 umask 022
 # Game API key slot: put the server token in $S/api-token (root, 600), set TITAN_API_URL in $ENV
 # and run setup.sh again (then add the titan plugins that need the key to TITAN_PLUGINS). Without
@@ -202,15 +213,15 @@ if [[ -s $S/api-token && -n ${TITAN_API_URL:-} ]]; then
 	tok=$(tr -dc 'A-Za-z0-9_-' < "$S/api-token"); url=${TITAN_API_URL//\"/}
 	umask 077
 	printf '// Written by game/server/setup.sh from %s/api-token. Never commit.\n"TitanAPI"\n{\n\t"base_url"\t"%s"\n\t"token"\t"%s"\n\t"allow_insecure"\t"0"\n\t"timeout"\t"10"\n\t"hibernation"\t"0"\n\t"allowed_hosts"\t""\n}\n' \
-		"$S" "$url" "$tok" > "$SM/configs/titan/api.cfg"
+		"$S" "$url" "$tok" | tf2_write "$SM/configs/titan/api.cfg" 600
 	umask 022
-	chown tf2:tf2 "$SM/configs/titan/api.cfg"; chmod 600 "$SM/configs/titan/api.cfg"; unset tok
+	unset tok
 	say "Game API key installed"
 elif [[ -s $S/api-token ]]; then
 	say "api-token present but TITAN_API_URL is not set in $ENV: key not installed"
 fi
 hostname_q=${TITAN_HOSTNAME//\"/}
-cat > "$TF/cfg/server.cfg" <<CFG
+tf2_write "$TF/cfg/server.cfg" 644 <<CFG
 // titan TF2 server, written by game/server/setup.sh ($COMMIT) from $ENV. Edit those, not this file.
 hostname "$hostname_q"
 sv_lan 0
@@ -221,6 +232,8 @@ sv_allowupload 0
 sv_allowdownload 0
 sv_downloadurl "https://zeus.titan.tf/tf/"
 sv_allow_point_servercommand "disallow"
+// RCON is TCP on the game port: the cloud firewall must not allow TCP there. This line only spares
+// local scripts from failed-login bans; it does not limit where RCON is accepted from.
 sv_rcon_whitelist_address "127.0.0.1"
 sv_rcon_maxfailures 5
 sv_rcon_minfailures 3
@@ -243,27 +256,26 @@ if [[ ! -f /etc/titan/mapcycle.txt ]]; then
 		ctf_2fort cp_badlands koth_viaduct pl_upward pl_badwater koth_harvest_final cp_process_final \
 		koth_orbit_final ctf_2fort_cool > /etc/titan/mapcycle.txt
 fi
-cp -f /etc/titan/mapcycle.txt "$TF/cfg/mapcycle.txt"
+tf2_write "$TF/cfg/mapcycle.txt" 644 < /etc/titan/mapcycle.txt
 # SourceMod admins: titan.tf staff, same group and flags as the Renown servers (all but root z and rcon m)
 c=$SM/configs
 {
 	echo "// Written by game/server/setup.sh. Hand edits are lost."; echo 'Groups'; echo '{'
 	printf '\t"titan-admins"\n\t{\n\t\t"flags"\t\t\t"abcdefghijklnopqrst"\n\t\t"immunity"\t\t"90"\n\t}\n'
 	echo '}'
-} > "$c/admin_groups.cfg"
-n=0
+} | tf2_write "$c/admin_groups.cfg" 644
 {
 	echo "// Written by game/server/setup.sh from $R/admins/titan-admins.list. Hand edits are lost."
 	if [[ -f $R/admins/titan-admins.list ]]; then
 		while read -r id _; do
 			[[ $id =~ ^7656119[0-9]{10}$ ]] || continue
-			echo "\"[U:1:$((id - 76561197960265728))]\" \"@titan-admins\""; n=$((n + 1))
+			echo "\"[U:1:$((id - 76561197960265728))]\" \"@titan-admins\""
 		done < "$R/admins/titan-admins.list"
 	fi
-} > "$c/admins_simple.ini"
+} | tf2_write "$c/admins_simple.ini" 644
+n=$(grep -c '"@titan-admins"' "$c/admins_simple.ini" || true)   # the loop ran in a subshell
 say "$n titan-admins"
-chown -R tf2:tf2 "$TF/addons" "$TF/cfg" "$R/state"
-chmod 644 "$TF/cfg/server.cfg" "$TF/cfg/mapcycle.txt"
+chown -R tf2:tf2 "$TF/addons" "$TF/cfg" "$R/state"   # -R does not follow links
 
 # ------------------------------------------------------------------ 6. tools, map helper, rotation maps
 mkdir -p "$R/bin"

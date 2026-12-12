@@ -12,6 +12,11 @@
 // background, and every map start tells the helper which maps are in use, so they are never
 // evicted.
 //
+// Players (no change-map admin flag) can only trigger a fetch through sm_nominate, only for a
+// map of the server's mapcycle, and at most once per titan_mapfetch_player_cooldown seconds.
+// Any other name goes straight to nominations.smx, which refuses it. A player's fetch is
+// announced only to that player; admin and console fetches are announced to everyone.
+//
 // Standalone: needs only SourceMod 1.12 and REST in Pawn (game/vendor/lock.json).
 #pragma semicolon 1
 #pragma newdecls required
@@ -24,7 +29,7 @@ public Plugin myinfo =
 	name = "Titan Map Fetch",
 	author = "Titan",
 	description = "Fetches a missing map from FastDL before a map change",
-	version = "1.0.0",
+	version = "1.1.0",
 	url = "https://titan.tf"
 };
 
@@ -32,18 +37,24 @@ public Plugin myinfo =
 #define CMD_LEN 512
 
 ConVar g_cvPort;
+ConVar g_cvCooldown;
 ConVar g_cvNextmap;
 
 bool g_bBusy;
 ArrayList g_hQueue;          // maps still to fetch for the held command
+ArrayList g_hCycle;          // maps of the mapcycle: the only names a player may make us fetch
 char g_sCommand[CMD_LEN];    // command to run again after the fetch ("" = prefetch only)
 int g_iUserId;               // who sent it (0 = server console)
+bool g_bAnnounceAll;         // admin or console request: tell everyone about the download
+float g_fNextPlayerFetch[MAXPLAYERS + 1];
 char g_sCurrent[MAP_LEN];
 
 public void OnPluginStart()
 {
 	g_cvPort = CreateConVar("titan_mapfetch_port", "27080", "Port of the local map fetch helper (127.0.0.1)", FCVAR_PROTECTED, true, 1.0, true, 65535.0);
+	g_cvCooldown = CreateConVar("titan_mapfetch_player_cooldown", "60", "Seconds between map fetches one player (no change-map flag) can trigger", FCVAR_PROTECTED, true, 0.0);
 	g_hQueue = new ArrayList(ByteCountToCells(MAP_LEN));
+	g_hCycle = new ArrayList(ByteCountToCells(MAP_LEN));
 	AddCommandListener(Listen_Changelevel, "changelevel");
 	AddCommandListener(Listen_Admin, "sm_map");
 	AddCommandListener(Listen_Admin, "sm_setnextmap");
@@ -63,7 +74,68 @@ public void OnConfigsExecuted()
 		}
 	}
 	GetCurrentMap(g_sCurrent, sizeof(g_sCurrent));
+	LoadCycle();
 	ReportPlayed();
+}
+
+public void OnClientDisconnect(int client)
+{
+	g_fNextPlayerFetch[client] = 0.0;
+}
+
+// The mapcycle file (mapcyclefile, written by setup.sh from /etc/titan/mapcycle.txt).
+static void LoadCycle()
+{
+	g_hCycle.Clear();
+	char file[PLATFORM_MAX_PATH], path[PLATFORM_MAX_PATH], line[256];
+	ConVar cv = FindConVar("mapcyclefile");
+	if (cv != null)
+	{
+		cv.GetString(file, sizeof(file));
+	}
+	if (file[0] == '\0' || StrContains(file, "..") != -1)
+	{
+		strcopy(file, sizeof(file), "mapcycle.txt");
+	}
+	FormatEx(path, sizeof(path), "cfg/%s", file);
+	File f = OpenFile(path, "r", true);
+	if (f == null)
+	{
+		return;
+	}
+	while (f.ReadLine(line, sizeof(line)))
+	{
+		int cut = StrContains(line, "//");
+		if (cut != -1)
+		{
+			line[cut] = '\0';
+		}
+		TrimString(line);
+		if (ValidName(line))
+		{
+			g_hCycle.PushString(line);
+		}
+	}
+	delete f;
+}
+
+static bool InCycle(const char[] map)
+{
+	char name[MAP_LEN];
+	for (int i = 0; i < g_hCycle.Length; i++)
+	{
+		g_hCycle.GetString(i, name, sizeof(name));
+		if (StrEqual(name, map, false))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool IsMapAdmin(int client)
+{
+	return client <= 0 || CheckCommandAccess(client, "sm_fetchmap", ADMFLAG_CHANGEMAP);
 }
 
 // ------------------------------------------------------------------ helpers
@@ -165,6 +237,7 @@ static bool Hold(int client, const char[] command, const char[][] maps, int coun
 	}
 	strcopy(g_sCommand, sizeof(g_sCommand), command);
 	g_iUserId = client > 0 ? GetClientUserId(client) : 0;
+	g_bAnnounceAll = IsMapAdmin(client);
 	FetchNext();
 	return true;
 }
@@ -180,7 +253,15 @@ static void FetchNext()
 	g_hQueue.GetString(0, map, sizeof(map));
 	if (g_sCommand[0] != '\0')
 	{
-		PrintToChatAll("[titan] Downloading map %s, one moment...", map);
+		if (g_bAnnounceAll)
+		{
+			PrintToChatAll("[titan] Downloading map %s, one moment...", map);
+		}
+		else
+		{
+			FormatEx(url, sizeof(url), "Downloading map %s, one moment...", map);
+			Tell(url);
+		}
 	}
 	PrintToServer("[titan-mapfetch] fetching %s", map);
 	FormatEx(url, sizeof(url), "http://127.0.0.1:%d/ensure?map=%s", g_cvPort.IntValue, map);
@@ -302,7 +383,9 @@ public Action Listen_Admin(int client, const char[] command, int argc)
 	return Hold(client, line, maps, count) ? Plugin_Stop : Plugin_Continue;
 }
 
-// sm_nominate <map>: players. nominations.smx still only accepts maps of its pool.
+// sm_nominate <map>: players. A player may only make us fetch a map of the mapcycle, once per
+// cooldown; any other name goes to nominations.smx untouched, which refuses it. Admins with the
+// change-map flag may nominate any FastDL map.
 public Action Listen_Nominate(int client, const char[] command, int argc)
 {
 	if (client <= 0 || argc < 1)
@@ -311,6 +394,29 @@ public Action Listen_Nominate(int client, const char[] command, int argc)
 	}
 	char maps[1][MAP_LEN], line[CMD_LEN];
 	GetCmdArg(1, maps[0], sizeof(maps[]));
+	if (!NeedsFetch(maps[0]))
+	{
+		return Plugin_Continue;
+	}
+	if (!IsMapAdmin(client))
+	{
+		if (!InCycle(maps[0]))
+		{
+			return Plugin_Continue;
+		}
+		float now = GetEngineTime();
+		if (now < g_fNextPlayerFetch[client])
+		{
+			PrintToChat(client, "[titan] Please wait %d seconds before asking for another map.", RoundToCeil(g_fNextPlayerFetch[client] - now));
+			return Plugin_Stop;
+		}
+		if (g_bBusy)
+		{
+			PrintToChat(client, "[titan] Another map is downloading, try again in a moment.");
+			return Plugin_Stop;
+		}
+		g_fNextPlayerFetch[client] = now + g_cvCooldown.FloatValue;
+	}
 	FormatEx(line, sizeof(line), "sm_nominate %s", maps[0]);
 	return Hold(client, line, maps, 1) ? Plugin_Stop : Plugin_Continue;
 }

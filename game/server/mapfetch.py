@@ -75,6 +75,7 @@ STATE = CFG.get("TITAN_MAPFETCH_STATE", "/srv/titan/state/maps.json")
 CAP = int(float(CFG.get("TITAN_MAP_CAP_GB", "15")) * 1024**3)
 MIN_FREE_PCT = float(CFG.get("TITAN_MIN_FREE_PCT", "20"))
 MAX_BZ2 = int(float(CFG.get("TITAN_MAP_MAX_MB", "600")) * 1024**2)  # one map, compressed
+MAX_BSP = int(float(CFG.get("TITAN_MAP_MAX_BSP_MB", "2048")) * 1024**2)  # one map, decompressed
 PORT = int(CFG.get("TITAN_MAPFETCH_PORT", "27080"))
 # The zeus WAF lets game clients through by user agent; we fetch what a client would fetch.
 UA = "Half-Life 2"
@@ -252,22 +253,35 @@ def fetch(name):
                 return "bad_file", f"download cut short ({got} of {length} bytes)"
             if re.fullmatch(r"[0-9a-f]{32}", etag) and md5.hexdigest() != etag:
                 return "bad_file", "MD5 does not match the FastDL ETag"
-            # decompress: bz2 checks the CRC of every block and of the stream; a cut file raises
+            # decompress: bz2 checks the CRC of every block and of the stream; a cut file raises.
+            # At most 1 MB comes out per call and the output is capped, so a small file that
+            # expands to many GB (a bzip2 bomb) is stopped before it fills memory or the disk.
+            limit = min(MAX_BSP, CAP)
+            du = shutil.disk_usage(MAPS)
+            floor = du.total * MIN_FREE_PCT / 200.0  # never go below half the free-space floor
             fd, bsp_tmp = tempfile.mkstemp(dir=tmpdir, prefix=".fetch-", suffix=".bsp")
             sha = hashlib.sha256()
             size = 0
+            checked = 0
             dec = bz2.BZ2Decompressor()
             with open(bz_tmp, "rb") as src, os.fdopen(fd, "wb") as out:
-                while True:
-                    chunk = src.read(1 << 20)
-                    if not chunk:
-                        break
-                    data = dec.decompress(chunk)
-                    sha.update(data)
+                while not dec.eof:
+                    if dec.needs_input:
+                        chunk = src.read(1 << 20)
+                        if not chunk:
+                            break
+                    else:
+                        chunk = b""
+                    data = dec.decompress(chunk, max_length=1 << 20)
                     size += len(data)
+                    if size > limit:
+                        return "too_big", f"more than {limit} bytes decompressed"
+                    if size - checked >= 64 << 20:
+                        checked = size
+                        if shutil.disk_usage(MAPS).free < floor:
+                            return "no_space", "the disk would fill while decompressing"
+                    sha.update(data)
                     out.write(data)
-                    if dec.eof:
-                        break
             if not dec.eof:
                 return "bad_file", "bzip2 stream ended early"
             os.remove(bz_tmp)

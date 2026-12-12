@@ -5,5 +5,7 @@
 #   /etc/titan/server.env                 settings (defaults are written when missing)
 #   /etc/titan/mapcycle.txt               rotation
 #   /srv/titan/admins/titan-admins.list   SourceMod admins, one SteamID64 per line
+# Production: replace both "main" below with a commit sha (the URL and TITAN_REF), so a push to
+# main does not reach this server's root shell on its next setup run.
 runcmd:
-  - [bash, -c, "set -o pipefail; curl -fsSL https://raw.githubusercontent.com/titantf/titan/main/game/server/setup.sh | bash >> /var/log/titan-setup.log 2>&1"]
+  - [bash, -c, "set -o pipefail; curl -fsSL https://raw.githubusercontent.com/titantf/titan/main/game/server/setup.sh | TITAN_REF=main bash >> /var/log/titan-setup.log 2>&1"]

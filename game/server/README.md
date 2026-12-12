@@ -21,14 +21,19 @@ itself up on first boot (log: `/var/log/titan-setup.log`, then `/srv/titan/setup
 | This repo, sparse (`game/`, `packages/game-contract`) | `/srv/titan/src` | checked out at `--ref` (default `main`); the commit is in `/srv/titan/build/COMMIT` |
 | Metamod, SourceMod 1.12, REST in Pawn | `tf/addons` | from `game/vendor/lock.json`, sha256 checked (`game/scripts/vendor.sh install`) |
 | Plugins | `tf/addons/sourcemod/plugins` | compiled at setup with the pinned compiler (`vendor.sh fetch compiler`, `game/scripts/compile.sh`, warnings are errors): `titan-mapfetch` plus `TITAN_PLUGINS`; stock SourceMod plugins from `TITAN_SM_STOCK`; any other `.smx` is moved to `plugins/disabled` |
-| `server.cfg`, `mapcycle.txt` | `tf/cfg` | written from `/etc/titan/server.env` and `/etc/titan/mapcycle.txt`: cheats off, uploads and server downloads off, FastDL `https://zeus.titan.tf/tf/`, rcon from 127.0.0.1 only. titan-server blanks `rcon_password` a minute after each map start (website RCON goes through the Game API), so rcon works only in that first minute; the scripts count players with `players.py` (the public server query, sent to the VM's own address because TF2 ignores it on 127.0.0.1) instead |
+| `server.cfg`, `mapcycle.txt` | `tf/cfg` | written from `/etc/titan/server.env` and `/etc/titan/mapcycle.txt`: cheats off, uploads and server downloads off, FastDL `https://zeus.titan.tf/tf/`. RCON listens on TCP on the game port and is protected by its generated password and the cloud firewall (no TCP rule for the game port); `sv_rcon_whitelist_address 127.0.0.1` only spares local scripts from failed-login bans. titan-server blanks `rcon_password` a minute after each map start (website RCON goes through the Game API), so rcon works only in that first minute; the scripts count players with `players.py` (the public server query, sent to the VM's own address because TF2 ignores it on 127.0.0.1) instead |
 | Secrets | `/srv/titan/secrets` (root, 600) | `rcon` (generated once), `join` (empty: no join password), optional `api-token` |
 | Admins | `/srv/titan/admins/titan-admins.list` | one SteamID64 per line, kept only on the VM; written as group `titan-admins` (all flags except root `z` and rcon `m`, immunity 90), the same as the Renown servers |
 | Map helper | `/srv/titan/bin/mapfetch.py`, `titan-mapfetch.service` | maps on demand, below |
 | systemd | `titan-tf2`, `titan-mapfetch`, `titan-tf2-update.timer` | plus a daily log and map clean-up (`/etc/cron.d/titan-tf2-clean`) |
 
-The firewall is the cloud's (Azure NSG): UDP 27015 for the game, SSH only from the office.
-The script opens no ports. Daily hours (off 02:00 to 10:00 SGT) are set on the VM in Azure.
+The firewall is the cloud's (Azure NSG): UDP only on the game port (never TCP: RCON listens on
+TCP there), and SSH only from admin addresses. The script opens no ports. Any daily on/off
+schedule is set on the VM in the cloud, not here.
+
+For a production server, pin the commit: `TITAN_REF=<sha>` (or `--ref <sha>`) and the `curl`
+URL at that sha instead of `main`, so a push to `main` does not reach the server's root shell on
+its next setup run.
 
 ### Settings: `/etc/titan/server.env`
 
@@ -44,6 +49,7 @@ run `setup.sh` again.
 | `TITAN_MAP_CAP_GB` | `15` | most space downloaded maps may take |
 | `TITAN_MIN_FREE_PCT` | `20` | share of the disk that stays free after a download |
 | `TITAN_MAP_MAX_MB` | `600` | biggest single map download (compressed) |
+| `TITAN_MAP_MAX_BSP_MB` | `2048` | biggest single map after decompressing; bigger is refused while decompressing |
 | `TITAN_API_URL` | unset | Game API base URL, used with `secrets/api-token` |
 | `TITAN_LOCK` | `1` | load `titan-lock` (below); `0` only on a production server that wants sprays and map server commands |
 
@@ -69,18 +75,24 @@ server keeps only:
 - its rotation (`/etc/titan/mapcycle.txt`): every missing rotation map is fetched at setup;
 - maps someone asked for, until the cap needs the room.
 
-When `changelevel` (console or rcon), `sm_map`, `sm_setnextmap`, `sm_votemap` or `sm_nominate`
-names a map that is not on disk, the `titan-mapfetch` plugin holds the command, the helper
+When `changelevel` (console or rcon), `sm_map`, `sm_setnextmap`, `sm_votemap` (admins) or
+`sm_nominate` names a map that is not on disk, the `titan-mapfetch` plugin holds the command, the helper
 downloads `<map>.bsp.bz2` from FastDL, and the command runs again once the map is there. A map that
 is not on FastDL, too big, or does not fit is refused with a chat message and nothing changes. When
 the next map is set to a missing map, it is fetched in the background. Admins can prefetch with
 `sm_fetchmap <map>`.
 
+Players without the change-map admin flag can only make the server fetch a map of the mapcycle,
+through `sm_nominate`, once per `titan_mapfetch_player_cooldown` seconds (default 60); any other
+name goes to `nominations.smx`, which refuses it. A player's download message goes only to that
+player; admin and console downloads are announced to everyone.
+
 The helper (`mapfetch.py`, listening on 127.0.0.1 only):
 
 - downloads to a temp file and checks the length, the MD5 against the FastDL ETag (when it is a plain
   MD5), the bzip2 CRCs and the BSP header and lump bounds, and only then renames it into `maps/`,
-  so a half file never loads;
+  so a half file never loads; decompression stops past `TITAN_MAP_MAX_BSP_MB` or when the disk
+  would drop under half the free-space floor, so a small file that expands to many GB cannot fill the disk;
 - keeps downloaded maps under `TITAN_MAP_CAP_GB` and the disk at least `TITAN_MIN_FREE_PCT` % free,
   dropping the least recently played downloaded maps first;
 - never deletes stock maps or anything it did not download, nor a map in the rotation, the current
