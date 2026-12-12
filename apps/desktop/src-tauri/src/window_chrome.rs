@@ -48,9 +48,7 @@ pub fn choose_mode(windows_build: Option<u32>, macos: bool, forced: Option<&str>
     }
     match forced.map(str::trim) {
         Some("custom") if windows_build.is_some() => return CaptionMode::Custom,
-        Some("tinted") if windows_build.is_some_and(|b| b >= FIRST_TINTABLE_BUILD) => {
-            return CaptionMode::Tinted
-        }
+        Some("tinted") if windows_build.is_some_and(|b| b >= FIRST_TINTABLE_BUILD) => return CaptionMode::Tinted,
         Some("native") => return CaptionMode::Native,
         _ => {}
     }
@@ -110,35 +108,17 @@ mod dwm {
 
     #[link(name = "dwmapi")]
     extern "system" {
-        fn DwmSetWindowAttribute(
-            hwnd: *mut c_void,
-            attribute: u32,
-            value: *const c_void,
-            size: u32,
-        ) -> i32;
+        fn DwmSetWindowAttribute(hwnd: *mut c_void, attribute: u32, value: *const c_void, size: u32) -> i32;
     }
 
     #[link(name = "uxtheme")]
     extern "system" {
-        fn SetWindowThemeAttribute(
-            hwnd: *mut c_void,
-            kind: i32,
-            value: *const c_void,
-            size: u32,
-        ) -> i32;
+        fn SetWindowThemeAttribute(hwnd: *mut c_void, kind: i32, value: *const c_void, size: u32) -> i32;
     }
 
     #[link(name = "user32")]
     extern "system" {
-        fn SetWindowPos(
-            hwnd: *mut c_void,
-            after: *mut c_void,
-            x: i32,
-            y: i32,
-            cx: i32,
-            cy: i32,
-            flags: u32,
-        ) -> i32;
+        fn SetWindowPos(hwnd: *mut c_void, after: *mut c_void, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
         fn CreateIcon(
             instance: *mut c_void,
             width: i32,
@@ -175,17 +155,7 @@ mod dwm {
             let and_bits = [0xFFu8; 32];
             let xor_bits = [0u8; 32];
             // SAFETY: both masks hold 16 rows of 16 bits, as the size says.
-            unsafe {
-                CreateIcon(
-                    std::ptr::null_mut(),
-                    16,
-                    16,
-                    1,
-                    1,
-                    and_bits.as_ptr(),
-                    xor_bits.as_ptr(),
-                ) as usize
-            }
+            unsafe { CreateIcon(std::ptr::null_mut(), 16, 16, 1, 1, and_bits.as_ptr(), xor_bits.as_ptr()) as usize }
         }) as *mut c_void
     }
 
@@ -208,14 +178,7 @@ mod dwm {
         };
         let size = std::mem::size_of::<WtaOptions>() as u32;
         // SAFETY: as above; `options` is a WTA_OPTIONS-compatible struct.
-        let ok = unsafe {
-            SetWindowThemeAttribute(
-                hwnd,
-                WTA_NONCLIENT,
-                std::ptr::from_ref(&options).cast(),
-                size,
-            ) >= 0
-        };
+        let ok = unsafe { SetWindowThemeAttribute(hwnd, WTA_NONCLIENT, std::ptr::from_ref(&options).cast(), size) >= 0 };
         // Redraws the frame so a caption painted before this (with its icon)
         // is replaced now, not on the next resize.
         // SAFETY: same live handle; no move, size or z-order change.
@@ -237,11 +200,7 @@ mod dwm {
 /// Picks the caption mode and prepares the main window for it (setup).
 pub fn init<R: Runtime>(window: &WebviewWindow<R>) -> CaptionMode {
     let forced = std::env::var("TITAN_CAPTION").ok();
-    let mode = choose_mode(
-        windows_build(),
-        cfg!(target_os = "macos"),
-        forced.as_deref(),
-    );
+    let mode = choose_mode(windows_build(), cfg!(target_os = "macos"), forced.as_deref());
     match mode {
         CaptionMode::Custom => {
             if let Err(e) = window.set_decorations(false) {
@@ -252,18 +211,13 @@ pub fn init<R: Runtime>(window: &WebviewWindow<R>) -> CaptionMode {
             // the undecorated window.
             let _ = window.set_shadow(true);
         }
-        CaptionMode::Tinted =>
-        {
+        CaptionMode::Tinted => {
             #[cfg(windows)]
             if let Ok(hwnd) = window.hwnd() {
                 if !dwm::hide_caption_text_and_icon(hwnd.0) {
                     log::debug!("caption text could not be hidden");
                 }
-                if !dwm::set_u32(
-                    hwnd.0,
-                    dwm::DWMWA_WINDOW_CORNER_PREFERENCE,
-                    dwm::DWMWCP_ROUND,
-                ) {
+                if !dwm::set_u32(hwnd.0, dwm::DWMWA_WINDOW_CORNER_PREFERENCE, dwm::DWMWCP_ROUND) {
                     log::debug!("DWM refused the corner preference");
                 }
             }
@@ -293,8 +247,7 @@ pub fn set_window_chrome<R: Runtime>(
     caption: String,
     system: Option<bool>,
 ) -> crate::error::AppResult<()> {
-    let colour = parse_colorref(&caption)
-        .ok_or_else(|| crate::error::AppError::invalid("caption must be #rrggbb"))?;
+    let colour = parse_colorref(&caption).ok_or_else(|| crate::error::AppError::invalid("caption must be #rrggbb"))?;
     let theme = if system == Some(true) {
         None
     } else if dark {
@@ -340,38 +293,17 @@ mod tests {
     #[test]
     fn macos_always_overlays_the_title_bar() {
         assert_eq!(choose_mode(None, true, None), CaptionMode::Overlay);
-        assert_eq!(
-            choose_mode(None, true, Some("native")),
-            CaptionMode::Overlay
-        );
-        assert_eq!(
-            choose_mode(None, false, Some("overlay")),
-            CaptionMode::Native
-        );
+        assert_eq!(choose_mode(None, true, Some("native")), CaptionMode::Overlay);
+        assert_eq!(choose_mode(None, false, Some("overlay")), CaptionMode::Native);
     }
 
     #[test]
     fn a_forced_mode_needs_a_platform_that_can_draw_it() {
-        assert_eq!(
-            choose_mode(Some(26100), false, Some("custom")),
-            CaptionMode::Custom
-        );
-        assert_eq!(
-            choose_mode(Some(26100), false, Some("native")),
-            CaptionMode::Native
-        );
-        assert_eq!(
-            choose_mode(Some(19045), false, Some("tinted")),
-            CaptionMode::Custom
-        );
-        assert_eq!(
-            choose_mode(None, false, Some("custom")),
-            CaptionMode::Native
-        );
-        assert_eq!(
-            choose_mode(Some(26100), false, Some("bogus")),
-            CaptionMode::Tinted
-        );
+        assert_eq!(choose_mode(Some(26100), false, Some("custom")), CaptionMode::Custom);
+        assert_eq!(choose_mode(Some(26100), false, Some("native")), CaptionMode::Native);
+        assert_eq!(choose_mode(Some(19045), false, Some("tinted")), CaptionMode::Custom);
+        assert_eq!(choose_mode(None, false, Some("custom")), CaptionMode::Native);
+        assert_eq!(choose_mode(Some(26100), false, Some("bogus")), CaptionMode::Tinted);
     }
 
     #[test]

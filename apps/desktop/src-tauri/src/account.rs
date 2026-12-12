@@ -70,11 +70,7 @@ struct Updated {
 /// `POST /api/core/notifications/read`: the given ids, or every notification
 /// with `all`. Returns how many changed.
 #[tauri::command]
-pub async fn mark_notifications_read(
-    state: State<'_, AppState>,
-    ids: Option<Vec<String>>,
-    all: Option<bool>,
-) -> AppResult<u64> {
+pub async fn mark_notifications_read(state: State<'_, AppState>, ids: Option<Vec<String>>, all: Option<bool>) -> AppResult<u64> {
     require_session(&state).await?;
     let body = if all == Some(true) {
         json!({ "all": true })
@@ -84,14 +80,7 @@ pub async fn mark_notifications_read(
         json!({ "ids": ids })
     };
     let key = api::new_idempotency_key();
-    let result: Updated = api::send_json(
-        &state,
-        reqwest::Method::POST,
-        "/core/notifications/read",
-        Some(&body),
-        &key,
-    )
-    .await?;
+    let result: Updated = api::send_json(&state, reqwest::Method::POST, "/core/notifications/read", Some(&body), &key).await?;
     Ok(result.updated)
 }
 
@@ -111,19 +100,14 @@ pub struct Revoked {
 /// `DELETE /api/core/sessions/:id`. Signing out this launcher's own session
 /// also forgets it here.
 #[tauri::command]
-pub async fn revoke_session(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-) -> AppResult<Revoked> {
+pub async fn revoke_session(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Revoked> {
     require_session(&state).await?;
     if !is_object_id(&id) {
         return Err(AppError::invalid("invalid session id"));
     }
     let key = api::new_idempotency_key();
     let path = format!("/core/sessions/{id}");
-    let result: Revoked =
-        api::send_json(&state, reqwest::Method::DELETE, &path, None, &key).await?;
+    let result: Revoked = api::send_json(&state, reqwest::Method::DELETE, &path, None, &key).await?;
     if result.current {
         forget_session(&app, &state).await?;
     }
@@ -141,14 +125,7 @@ struct RevokedCount {
 pub async fn revoke_other_sessions(state: State<'_, AppState>) -> AppResult<u64> {
     require_session(&state).await?;
     let key = api::new_idempotency_key();
-    let result: RevokedCount = api::send_json(
-        &state,
-        reqwest::Method::POST,
-        "/core/sessions/revoke-others",
-        Some(&json!({})),
-        &key,
-    )
-    .await?;
+    let result: RevokedCount = api::send_json(&state, reqwest::Method::POST, "/core/sessions/revoke-others", Some(&json!({})), &key).await?;
     Ok(result.revoked)
 }
 
@@ -156,11 +133,7 @@ pub async fn revoke_other_sessions(state: State<'_, AppState>) -> AppResult<u64>
 /// anything that would leave the configured site.
 pub fn site_url(origin: &str, path: &str) -> AppResult<url::Url> {
     let bad = || AppError::invalid("not a titan.tf page");
-    if !path.starts_with('/')
-        || path.starts_with("//")
-        || path.len() > 512
-        || path.chars().any(|c| c == '\\' || c.is_control())
-    {
+    if !path.starts_with('/') || path.starts_with("//") || path.len() > 512 || path.chars().any(|c| c == '\\' || c.is_control()) {
         return Err(bad());
     }
     let base = url::Url::parse(origin).map_err(|_| bad())?;
@@ -190,8 +163,7 @@ mod tests {
 
     #[test]
     fn deserializes_the_notifications_api_body() {
-        let page: NotificationPage =
-            serde_json::from_str(NOTIFICATIONS_BODY).expect("API body parses");
+        let page: NotificationPage = serde_json::from_str(NOTIFICATIONS_BODY).expect("API body parses");
         assert_eq!(page.items.len(), 2);
         assert_eq!(page.items[0].id, "6ade8b36c2f1a0b1c2d3e4f5");
         assert_eq!(page.items[0].title, "New like");
@@ -201,32 +173,19 @@ mod tests {
         assert_eq!(ui["id"], "6ade8b36c2f1a0b1c2d3e4f5");
         assert_eq!(ui["createdAt"], "2026-10-25T22:58:01.123Z");
         // Legacy `_id` bodies still parse.
-        let legacy: Notification =
-            serde_json::from_str(r#"{"_id":"a","title":"t","createdAt":"x"}"#).expect("legacy");
+        let legacy: Notification = serde_json::from_str(r#"{"_id":"a","title":"t","createdAt":"x"}"#).expect("legacy");
         assert_eq!(legacy.id, "a");
     }
 
     #[test]
     fn site_links_stay_on_the_site() {
         let origin = "https://titan.tf";
+        assert_eq!(site_url(origin, "/notifications").unwrap().as_str(), "https://titan.tf/notifications");
         assert_eq!(
-            site_url(origin, "/notifications").unwrap().as_str(),
-            "https://titan.tf/notifications"
-        );
-        assert_eq!(
-            site_url(origin, "/market/123?tab=bids#top")
-                .unwrap()
-                .as_str(),
+            site_url(origin, "/market/123?tab=bids#top").unwrap().as_str(),
             "https://titan.tf/market/123?tab=bids#top"
         );
-        for path in [
-            "//evil.example/x",
-            "https://evil.example",
-            "notifications",
-            "/\\evil.example",
-            "/a\nb",
-            "",
-        ] {
+        for path in ["//evil.example/x", "https://evil.example", "notifications", "/\\evil.example", "/a\nb", ""] {
             assert!(site_url(origin, path).is_err(), "{path:?} must be refused");
         }
     }

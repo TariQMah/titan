@@ -17,9 +17,7 @@ fn is_lock_error(e: &std::io::Error) -> bool {
 
 /// [`is_lock_error`] for a given platform (unit-tested on every OS).
 fn is_lock_error_on(windows: bool, e: &std::io::Error) -> bool {
-    windows
-        && (e.kind() == ErrorKind::PermissionDenied
-            || matches!(e.raw_os_error(), Some(5 | 32 | 33)))
+    windows && (e.kind() == ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(5 | 32 | 33)))
 }
 
 /// Maps an I/O error to an [`AppError`] that names `path`.
@@ -28,11 +26,7 @@ pub fn wrap(action: &'static str, path: &Path, source: std::io::Error) -> AppErr
     if is_lock_error(&source) {
         AppError::InUse { path, source }
     } else {
-        AppError::Fs {
-            action,
-            path,
-            source,
-        }
+        AppError::Fs { action, path, source }
     }
 }
 
@@ -76,15 +70,12 @@ pub fn remove_file(path: &Path) -> AppResult<()> {
 /// file's, so there is nothing to clear.
 #[cfg(windows)]
 fn clear_readonly(path: &Path) -> bool {
-    let Ok(meta) = std::fs::symlink_metadata(path) else {
-        return false;
-    };
+    let Ok(meta) = std::fs::symlink_metadata(path) else { return false };
     let mut perms = meta.permissions();
     if !perms.readonly() {
         return false;
     }
-    #[allow(clippy::permissions_set_readonly_false)]
-    // Windows: clears FILE_ATTRIBUTE_READONLY only
+    #[allow(clippy::permissions_set_readonly_false)] // Windows: clears FILE_ATTRIBUTE_READONLY only
     perms.set_readonly(false);
     std::fs::set_permissions(path, perms).is_ok()
 }
@@ -114,9 +105,7 @@ pub fn set_dir_modified(path: &Path, time: std::time::SystemTime) -> std::io::Re
         use std::os::windows::fs::OpenOptionsExt;
         const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
         const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-        options
-            .access_mode(FILE_WRITE_ATTRIBUTES)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+        options.access_mode(FILE_WRITE_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
     }
     #[cfg(not(windows))]
     options.read(true);
@@ -131,18 +120,9 @@ mod tests {
     fn lock_errors_are_windows_only() {
         let denied = || std::io::Error::from(ErrorKind::PermissionDenied);
         assert!(is_lock_error_on(true, &denied()));
-        assert!(is_lock_error_on(
-            true,
-            &std::io::Error::from_raw_os_error(32)
-        ));
-        assert!(is_lock_error_on(
-            true,
-            &std::io::Error::from_raw_os_error(33)
-        ));
-        assert!(!is_lock_error_on(
-            true,
-            &std::io::Error::from(ErrorKind::NotFound)
-        ));
+        assert!(is_lock_error_on(true, &std::io::Error::from_raw_os_error(32)));
+        assert!(is_lock_error_on(true, &std::io::Error::from_raw_os_error(33)));
+        assert!(!is_lock_error_on(true, &std::io::Error::from(ErrorKind::NotFound)));
         assert!(!is_lock_error_on(false, &denied()));
     }
 
@@ -164,11 +144,7 @@ mod tests {
     #[test]
     fn windows_sharing_violation_is_a_lock_error() {
         assert!(is_lock_error(&std::io::Error::from_raw_os_error(32)));
-        let err = wrap(
-            "cannot move",
-            Path::new(r"C:\tf\custom\x.part"),
-            std::io::Error::from_raw_os_error(32),
-        );
+        let err = wrap("cannot move", Path::new(r"C:\tf\custom\x.part"), std::io::Error::from_raw_os_error(32));
         assert_eq!(err.code(), "IN_USE", "{err}");
     }
 

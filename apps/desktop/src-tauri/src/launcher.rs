@@ -74,9 +74,7 @@ pub fn validate_address(address: &str) -> AppResult<&str> {
     if port_ok && host_ok {
         Ok(address)
     } else {
-        Err(AppError::invalid(format!(
-            "invalid server address {address}"
-        )))
+        Err(AppError::invalid(format!("invalid server address {address}")))
     }
 }
 
@@ -120,10 +118,7 @@ pub async fn list_servers(state: State<'_, AppState>) -> AppResult<Vec<Server>> 
     let response: ServersResponse = api::get_json(&state, "/servers").await?;
     let count = response.servers.len();
     if LAST_COUNT.swap(count, Ordering::Relaxed) != count {
-        log::info!(
-            "servers: {count} from {}",
-            state.settings.read().await.site_origin()
-        );
+        log::info!("servers: {count} from {}", state.settings.read().await.site_origin());
     }
     Ok(response.servers)
 }
@@ -176,23 +171,10 @@ mod tests {
         // Connect aliases may omit the port.
         assert!(validate_address("us1.titan.tf").is_ok());
         assert!(validate_address("1.2.3.4").is_ok());
-        for bad in [
-            "",
-            ":27015",
-            "1.2.3.4:0",
-            "1.2.3.4:99999",
-            "1.2.3.4:x",
-            "evil/../x:1",
-            "a b:1",
-            "x:27015;rm",
-            "a/b",
-        ] {
+        for bad in ["", ":27015", "1.2.3.4:0", "1.2.3.4:99999", "1.2.3.4:x", "evil/../x:1", "a b:1", "x:27015;rm", "a/b"] {
             assert!(validate_address(bad).is_err(), "{bad}");
         }
-        assert_eq!(
-            connect_url("1.2.3.4:27015").expect("ok"),
-            "steam://connect/1.2.3.4:27015"
-        );
+        assert_eq!(connect_url("1.2.3.4:27015").expect("ok"), "steam://connect/1.2.3.4:27015");
     }
 
     #[test]

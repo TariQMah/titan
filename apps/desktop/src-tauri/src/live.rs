@@ -117,22 +117,12 @@ fn unfinished_tail(bytes: &[u8]) -> usize {
 }
 
 fn is_event_stream(content_type: Option<&str>) -> bool {
-    content_type.is_some_and(|value| {
-        value
-            .trim_start()
-            .to_ascii_lowercase()
-            .starts_with("text/event-stream")
-    })
+    content_type.is_some_and(|value| value.trim_start().to_ascii_lowercase().starts_with("text/event-stream"))
 }
 
 /// Opens the stream and forwards it to `frames` until it ends or `token` is
 /// cancelled.
-async fn run(
-    state: &AppState,
-    token: &CancellationToken,
-    last_event_id: Option<&str>,
-    frames: &Channel<LiveFrame>,
-) -> LiveStreamEnd {
+async fn run(state: &AppState, token: &CancellationToken, last_event_id: Option<&str>, frames: &Channel<LiveFrame>) -> LiveStreamEnd {
     let response = tokio::select! {
         () = token.cancelled() => return LiveStreamEnd::no_response(),
         response = api::open_event_stream(state, "/live", last_event_id) => response,
@@ -146,17 +136,11 @@ async fn run(
     };
     let status = response.status().as_u16();
     let headers = response.headers();
-    let retry_after = headers
-        .get(RETRY_AFTER)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned);
-    let streaming = response.status().is_success()
-        && is_event_stream(headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok()));
+    let retry_after = headers.get(RETRY_AFTER).and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let streaming =
+        response.status().is_success() && is_event_stream(headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok()));
     if !streaming {
-        return LiveStreamEnd {
-            status,
-            retry_after,
-        };
+        return LiveStreamEnd { status, retry_after };
     }
     if frames.send(LiveFrame::Open).is_err() {
         return LiveStreamEnd::no_response();
@@ -263,10 +247,7 @@ mod tests {
 
     #[test]
     fn frames_and_ends_serialize_as_the_webview_expects() {
-        assert_eq!(
-            serde_json::to_value(LiveFrame::Open).expect("json"),
-            serde_json::json!({ "kind": "open" })
-        );
+        assert_eq!(serde_json::to_value(LiveFrame::Open).expect("json"), serde_json::json!({ "kind": "open" }));
         assert_eq!(
             serde_json::to_value(LiveFrame::Text { text: "x".into() }).expect("json"),
             serde_json::json!({ "kind": "text", "text": "x" })
@@ -283,23 +264,13 @@ mod tests {
 
     /// One-connection HTTP server: answers with `head`, then writes `chunks`
     /// one by one. Returns the site origin and the request head it saw.
-    async fn serve(
-        head: &'static str,
-        chunks: Vec<&'static [u8]>,
-    ) -> (String, Arc<StdMutex<String>>) {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind");
-        let origin = format!(
-            "http://127.0.0.1:{}",
-            listener.local_addr().expect("addr").port()
-        );
+    async fn serve(head: &'static str, chunks: Vec<&'static [u8]>) -> (String, Arc<StdMutex<String>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let origin = format!("http://127.0.0.1:{}", listener.local_addr().expect("addr").port());
         let seen = Arc::new(StdMutex::new(String::new()));
         let log = Arc::clone(&seen);
         tokio::spawn(async move {
-            let Ok((mut socket, _)) = listener.accept().await else {
-                return;
-            };
+            let Ok((mut socket, _)) = listener.accept().await else { return };
             let mut buf = vec![0u8; 4096];
             let read = socket.read(&mut buf).await.unwrap_or(0);
             *log.lock().expect("lock") = String::from_utf8_lossy(&buf[..read]).to_ascii_lowercase();
@@ -329,9 +300,7 @@ mod tests {
         let sink = Arc::clone(&frames);
         let channel = Channel::new(move |body: InvokeResponseBody| {
             if let InvokeResponseBody::Json(json) = body {
-                sink.lock()
-                    .expect("lock")
-                    .push(serde_json::from_str(&json).expect("frame json"));
+                sink.lock().expect("lock").push(serde_json::from_str(&json).expect("frame json"));
             }
             Ok(())
         });
@@ -357,10 +326,7 @@ mod tests {
         );
         let frames = frames.lock().expect("lock").clone();
         assert_eq!(frames[0], serde_json::json!({ "kind": "open" }));
-        let text: String = frames[1..]
-            .iter()
-            .filter_map(|f| f["text"].as_str())
-            .collect();
+        let text: String = frames[1..].iter().filter_map(|f| f["text"].as_str()).collect();
         assert_eq!(text, "event: ready\ndata: {\"x\":\"é\"}\n\n");
         let request = seen.lock().expect("lock").clone();
         assert!(request.starts_with("get /api/live "), "{request}");

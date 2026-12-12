@@ -73,10 +73,7 @@ pub struct LocalPack {
 
 impl LocalPack {
     pub fn total_size(&self) -> u64 {
-        self.files
-            .iter()
-            .map(|f| f.size)
-            .fold(0, u64::saturating_add)
+        self.files.iter().map(|f| f.size).fold(0, u64::saturating_add)
     }
 }
 
@@ -119,8 +116,7 @@ pub fn is_safe_path(path: &str) -> bool {
             && !segment.ends_with(' ')
             && !crate::tf2::is_reserved_device_name(segment)
             && segment.chars().all(|c| {
-                c.is_ascii_alphanumeric()
-                    || matches!(c, '_' | ' ' | '.' | '+' | '(' | ')' | '[' | ']' | '-')
+                c.is_ascii_alphanumeric() || matches!(c, '_' | ' ' | '.' | '+' | '(' | ')' | '[' | ']' | '-')
             })
     })
 }
@@ -147,15 +143,11 @@ pub fn is_allowed_url(raw: &str) -> bool {
     if loopback {
         return cfg!(debug_assertions) && matches!(url.scheme(), "http" | "https");
     }
-    url.scheme() == "https"
-        && matches!(url.host(), Some(url::Host::Domain(_)))
-        && url.port().is_none()
+    url.scheme() == "https" && matches!(url.host(), Some(url::Host::Domain(_))) && url.port().is_none()
 }
 
 fn is_sha256(s: &str) -> bool {
-    s.len() == 64
-        && s.bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// Validates a manifest before anything touches disk.
@@ -164,9 +156,7 @@ pub fn validate_manifest(manifest: &Manifest) -> AppResult<()> {
         return Err(AppError::UnsafePath(manifest.summary.key.clone()));
     }
     if manifest.files.len() > MAX_PACK_FILES {
-        return Err(AppError::invalid(format!(
-            "pack has more than {MAX_PACK_FILES} files"
-        )));
+        return Err(AppError::invalid(format!("pack has more than {MAX_PACK_FILES} files")));
     }
     let mut seen = std::collections::HashSet::new();
     let mut total = 0u64;
@@ -192,18 +182,14 @@ pub fn validate_manifest(manifest: &Manifest) -> AppResult<()> {
         }
     }
     if total != manifest.summary.total_size {
-        return Err(AppError::invalid(
-            "manifest size does not match its file list",
-        ));
+        return Err(AppError::invalid("manifest size does not match its file list"));
     }
     // A path can't be both a file and a folder (`a` and `a/b`).
     for path in &seen {
         let mut prefix = path.as_str();
         while let Some((parent, _)) = prefix.rsplit_once('/') {
             if seen.contains(parent) {
-                return Err(AppError::invalid(format!(
-                    "{parent} is both a file and a folder"
-                )));
+                return Err(AppError::invalid(format!("{parent} is both a file and a folder")));
             }
             prefix = parent;
         }
@@ -216,9 +202,7 @@ pub fn join_safe(base: &Path, path: &str) -> AppResult<PathBuf> {
     if !is_safe_path(path) {
         return Err(AppError::UnsafePath(path.to_owned()));
     }
-    Ok(path
-        .split('/')
-        .fold(base.to_path_buf(), |acc, seg| acc.join(seg)))
+    Ok(path.split('/').fold(base.to_path_buf(), |acc, seg| acc.join(seg)))
 }
 
 /// What an install/update has to do.
@@ -234,17 +218,11 @@ pub struct Plan {
 
 impl Plan {
     pub fn download_bytes(&self) -> u64 {
-        self.download
-            .iter()
-            .map(|f| f.size)
-            .fold(0, u64::saturating_add)
+        self.download.iter().map(|f| f.size).fold(0, u64::saturating_add)
     }
 
     pub fn keep_bytes(&self) -> u64 {
-        self.keep
-            .iter()
-            .map(|f| f.size)
-            .fold(0, u64::saturating_add)
+        self.keep.iter().map(|f| f.size).fold(0, u64::saturating_add)
     }
 
     pub fn is_noop(&self) -> bool {
@@ -258,14 +236,11 @@ pub fn plan(manifest: &Manifest, local: &[LocalFile]) -> Plan {
     let mut out = Plan::default();
     for file in &manifest.files {
         match local.get(file.path.as_str()) {
-            Some(l) if l.sha256 == file.sha256 && l.size == file.size => {
-                out.keep.push(file.clone())
-            }
+            Some(l) if l.sha256 == file.sha256 && l.size == file.size => out.keep.push(file.clone()),
             _ => out.download.push(file.clone()),
         }
     }
-    let wanted: std::collections::HashSet<&str> =
-        manifest.files.iter().map(|f| f.path.as_str()).collect();
+    let wanted: std::collections::HashSet<&str> = manifest.files.iter().map(|f| f.path.as_str()).collect();
     out.remove = local
         .keys()
         .filter(|p| !wanted.contains(*p))
@@ -286,11 +261,7 @@ pub enum PackStatus {
     Removed,
 }
 
-pub fn status(
-    remote: Option<&PackSummary>,
-    local: Option<&LocalPack>,
-    disabled: bool,
-) -> PackStatus {
+pub fn status(remote: Option<&PackSummary>, local: Option<&LocalPack>, disabled: bool) -> PackStatus {
     match (remote, local) {
         (_, None) => PackStatus::NotInstalled,
         (_, Some(_)) if disabled => PackStatus::Disabled,
@@ -339,17 +310,10 @@ mod tests {
 
     #[test]
     fn safe_paths() {
-        for ok in [
-            "materials/a.vtf",
-            "sound/kill (1).wav",
-            "models/a[b]/c+d.mdl",
-        ] {
+        for ok in ["materials/a.vtf", "sound/kill (1).wav", "models/a[b]/c+d.mdl"] {
             assert!(is_safe_path(ok), "{ok}");
         }
-        for bad in [
-            "", "/a", "../a", "a/../b", "a/./b", "a//b", "a\\b", "C:/a", "a/b.", "a/b ", "a/<b>",
-            "a/ü",
-        ] {
+        for bad in ["", "/a", "../a", "a/../b", "a/./b", "a//b", "a\\b", "C:/a", "a/b.", "a/b ", "a/<b>", "a/ü"] {
             assert!(!is_safe_path(bad), "{bad}");
         }
         // Windows device names, hidden files and the installer's temp names.
@@ -369,10 +333,7 @@ mod tests {
         assert!(is_safe_path("materials/console/a.vtf"));
         assert!(is_safe_path("a/x.part.vtf"));
         let base = Path::new("/base");
-        assert_eq!(
-            join_safe(base, "a/b.vtf").expect("ok"),
-            Path::new("/base/a/b.vtf")
-        );
+        assert_eq!(join_safe(base, "a/b.vtf").expect("ok"), Path::new("/base/a/b.vtf"));
         assert!(join_safe(base, "../x").is_err());
     }
 
@@ -404,19 +365,14 @@ mod tests {
         ] {
             let mut bad_url = mf("a", 'a', 1);
             bad_url.url = url.into();
-            assert!(
-                validate_manifest(&manifest(vec![bad_url])).is_err(),
-                "{url}"
-            );
+            assert!(validate_manifest(&manifest(vec![bad_url])).is_err(), "{url}");
         }
         let mut long_url = mf("a", 'a', 1);
         long_url.url = format!("https://cdn.example.com/{}", "a".repeat(MAX_URL_LENGTH));
         assert!(validate_manifest(&manifest(vec![long_url])).is_err());
         // File + folder with the same name.
         assert!(validate_manifest(&manifest(vec![mf("a", 'a', 1), mf("a/b", 'b', 1)])).is_err());
-        assert!(
-            validate_manifest(&manifest(vec![mf("A/b", 'a', 1), mf("a/b/c", 'b', 1)])).is_err()
-        );
+        assert!(validate_manifest(&manifest(vec![mf("A/b", 'a', 1), mf("a/b/c", 'b', 1)])).is_err());
         assert!(validate_manifest(&manifest(vec![mf("a/b", 'a', 1), mf("a/c", 'b', 1)])).is_ok());
     }
 
@@ -430,11 +386,7 @@ mod tests {
         assert!(validate_manifest(&m).is_err());
         let huge = manifest(vec![mf("a", 'a', MAX_FILE_SIZE + 1)]);
         assert!(validate_manifest(&huge).is_err());
-        let many = manifest(
-            (0..=MAX_PACK_FILES)
-                .map(|i| mf(&format!("f{i}"), 'a', 0))
-                .collect(),
-        );
+        let many = manifest((0..=MAX_PACK_FILES).map(|i| mf(&format!("f{i}"), 'a', 0)).collect());
         assert!(validate_manifest(&many).is_err());
         let mut lying = manifest(vec![mf("a", 'a', 5)]);
         lying.summary.total_size = 1;
@@ -443,27 +395,13 @@ mod tests {
             download: vec![mf("a", 'a', u64::MAX), mf("b", 'b', 2)],
             ..Plan::default()
         };
-        assert_eq!(
-            plan.download_bytes(),
-            u64::MAX,
-            "saturates instead of wrapping"
-        );
+        assert_eq!(plan.download_bytes(), u64::MAX, "saturates instead of wrapping");
     }
 
     #[test]
     fn delta_plan_only_changed_files() {
-        let m = manifest(vec![
-            mf("same", 'a', 1),
-            mf("changed", 'b', 2),
-            mf("resized", 'c', 3),
-            mf("new", 'd', 4),
-        ]);
-        let local = vec![
-            lf("same", 'a', 1),
-            lf("changed", 'x', 2),
-            lf("resized", 'c', 99),
-            lf("gone", 'e', 5),
-        ];
+        let m = manifest(vec![mf("same", 'a', 1), mf("changed", 'b', 2), mf("resized", 'c', 3), mf("new", 'd', 4)]);
+        let local = vec![lf("same", 'a', 1), lf("changed", 'x', 2), lf("resized", 'c', 99), lf("gone", 'e', 5)];
         let p = plan(&m, &local);
         let names = |v: &[ManifestFile]| v.iter().map(|f| f.path.clone()).collect::<Vec<_>>();
         assert_eq!(names(&p.keep), ["same"]);
@@ -490,23 +428,11 @@ mod tests {
             files: vec![],
         };
         assert_eq!(status(Some(&remote), None, false), PackStatus::NotInstalled);
-        assert_eq!(
-            status(Some(&remote), Some(&local), false),
-            PackStatus::Installed
-        );
-        assert_eq!(
-            status(Some(&remote), Some(&local), true),
-            PackStatus::Disabled
-        );
+        assert_eq!(status(Some(&remote), Some(&local), false), PackStatus::Installed);
+        assert_eq!(status(Some(&remote), Some(&local), true), PackStatus::Disabled);
         assert_eq!(status(None, Some(&local), false), PackStatus::Removed);
-        let old = LocalPack {
-            tree_hash: "old".into(),
-            ..local
-        };
-        assert_eq!(
-            status(Some(&remote), Some(&old), false),
-            PackStatus::Outdated
-        );
+        let old = LocalPack { tree_hash: "old".into(), ..local };
+        assert_eq!(status(Some(&remote), Some(&old), false), PackStatus::Outdated);
     }
 
     #[test]

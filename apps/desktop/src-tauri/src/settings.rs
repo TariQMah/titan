@@ -96,16 +96,13 @@ pub fn validate_launch_options(options: &str) -> AppResult<()> {
         return Err(AppError::invalid("launch options are too long"));
     }
     if options.chars().any(|c| c.is_control()) {
-        return Err(AppError::invalid(
-            "launch options contain control characters",
-        ));
+        return Err(AppError::invalid("launch options contain control characters"));
     }
     Ok(())
 }
 
 pub fn validate_site_url(raw: &str) -> AppResult<String> {
-    let url =
-        url::Url::parse(raw.trim()).map_err(|e| AppError::invalid(format!("site URL: {e}")))?;
+    let url = url::Url::parse(raw.trim()).map_err(|e| AppError::invalid(format!("site URL: {e}")))?;
     let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1"));
     if url.scheme() != "https" && !(url.scheme() == "http" && local) {
         return Err(AppError::invalid("site URL must use https"));
@@ -149,8 +146,7 @@ impl Settings {
             Ok(bytes) => match serde_json::from_slice::<Settings>(&bytes) {
                 Ok(mut settings) => {
                     settings.concurrency = settings.concurrency.clamp(1, MAX_CONCURRENCY);
-                    settings.site_url = validate_site_url(&settings.site_url)
-                        .unwrap_or_else(|_| default_site_url());
+                    settings.site_url = validate_site_url(&settings.site_url).unwrap_or_else(|_| default_site_url());
                     settings
                 }
                 Err(e) => {
@@ -213,10 +209,7 @@ mod tests {
         assert!(validate_launch_options("-novid -high +exec autoexec").is_ok());
         assert!(validate_launch_options("a\nb").is_err());
         assert!(validate_launch_options(&"x".repeat(600)).is_err());
-        assert_eq!(
-            validate_site_url("https://titan.tf/foo").expect("ok"),
-            "https://titan.tf"
-        );
+        assert_eq!(validate_site_url("https://titan.tf/foo").expect("ok"), "https://titan.tf");
         assert!(validate_site_url("http://titan.tf").is_err());
         assert!(validate_site_url("http://localhost:3001").is_ok());
     }
@@ -228,10 +221,7 @@ mod tests {
         assert_eq!(site_url_or_default(Some("  ")), DEFAULT_SITE_URL);
         assert_eq!(site_url_or_default(Some("ftp://x")), DEFAULT_SITE_URL);
         assert_eq!(site_url_or_default(None), DEFAULT_SITE_URL);
-        assert_eq!(
-            site_url_or_default(Some("https://beta.titan.tf/")),
-            "https://beta.titan.tf"
-        );
+        assert_eq!(site_url_or_default(Some("https://beta.titan.tf/")), "https://beta.titan.tf");
         let defaults = Settings::default();
         assert!(validate_site_url(&defaults.site_url).is_ok());
         assert!(defaults.api_url("/content/packs").starts_with("http"));
@@ -240,8 +230,7 @@ mod tests {
     #[test]
     fn site_url_is_not_patchable() {
         let mut s = Settings::default();
-        let patch: SettingsPatch =
-            serde_json::from_str(r#"{"siteUrl": "https://evil.example"}"#).expect("json");
+        let patch: SettingsPatch = serde_json::from_str(r#"{"siteUrl": "https://evil.example"}"#).expect("json");
         s.apply(patch).expect("apply");
         assert_eq!(s.site_url, Settings::default().site_url);
     }
@@ -250,17 +239,10 @@ mod tests {
     async fn invalid_site_url_on_disk_falls_back() {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("settings.json");
-        tokio::fs::write(&path, br#"{"siteUrl": ""}"#)
-            .await
-            .expect("write");
+        tokio::fs::write(&path, br#"{"siteUrl": ""}"#).await.expect("write");
         assert_eq!(Settings::load(&path).await.site_url, default_site_url());
-        tokio::fs::write(&path, br#"{"siteUrl": "http://localhost:3001/"}"#)
-            .await
-            .expect("write");
-        assert_eq!(
-            Settings::load(&path).await.site_url,
-            "http://localhost:3001"
-        );
+        tokio::fs::write(&path, br#"{"siteUrl": "http://localhost:3001/"}"#).await.expect("write");
+        assert_eq!(Settings::load(&path).await.site_url, "http://localhost:3001");
     }
 
     #[tokio::test]

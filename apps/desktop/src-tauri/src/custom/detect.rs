@@ -53,10 +53,7 @@ pub fn classify<'a>(name: &str, paths: impl IntoIterator<Item = &'a str>) -> Con
             hitsound = true;
         } else if path.starts_with("maps/") {
             map = true;
-        } else if path.starts_with("materials/")
-            || path.starts_with("models/")
-            || path.starts_with("particles/")
-        {
+        } else if path.starts_with("materials/") || path.starts_with("models/") || path.starts_with("particles/") {
             skin = true;
         } else if path.starts_with("sound/") {
             sound = true;
@@ -188,15 +185,10 @@ pub fn vpk_paths(path: &Path) -> Result<Vec<String>, VpkError> {
     if tree_size > MAX_TREE {
         return Err(VpkError::Corrupt);
     }
-    let header_len: u64 = if u32_at(&header, 4) == Some(1) {
-        12
-    } else {
-        28
-    };
+    let header_len: u64 = if u32_at(&header, 4) == Some(1) { 12 } else { 28 };
     file.seek(SeekFrom::Start(0))?;
     let mut buf = Vec::with_capacity((header_len + u64::from(tree_size)) as usize);
-    file.take(header_len + u64::from(tree_size))
-        .read_to_end(&mut buf)?;
+    file.take(header_len + u64::from(tree_size)).read_to_end(&mut buf)?;
     vpk_paths_from_bytes(&buf)
 }
 
@@ -260,32 +252,14 @@ mod tests {
 
     #[test]
     fn classifies_common_mods() {
-        assert_eq!(
-            classify("toonhud", ["resource/ui/hudplayerhealth.res", "info.vdf"]),
-            ContentType::Hud
-        );
-        assert_eq!(
-            classify("hits", ["sound/ui/hitsound.wav"]),
-            ContentType::Hitsound
-        );
-        assert_eq!(
-            classify("skins", ["materials/models/weapons/c_rocket.vtf"]),
-            ContentType::Skin
-        );
+        assert_eq!(classify("toonhud", ["resource/ui/hudplayerhealth.res", "info.vdf"]), ContentType::Hud);
+        assert_eq!(classify("hits", ["sound/ui/hitsound.wav"]), ContentType::Hitsound);
+        assert_eq!(classify("skins", ["materials/models/weapons/c_rocket.vtf"]), ContentType::Skin);
         assert_eq!(classify("cfgs", ["cfg/autoexec.cfg"]), ContentType::Config);
-        assert_eq!(
-            classify("m", ["maps/pl_x.bsp", "materials/x.vtf"]),
-            ContentType::Map
-        );
+        assert_eq!(classify("m", ["maps/pl_x.bsp", "materials/x.vtf"]), ContentType::Map);
         assert_eq!(classify("s", ["sound/vo/x.wav"]), ContentType::Sound);
-        assert_eq!(
-            classify("titan-core", [".titan-pack.json", "materials/a.vtf"]),
-            ContentType::TitanPack
-        );
-        assert_eq!(
-            classify("fake", [".titan-pack.json", "materials/a.vtf"]),
-            ContentType::Skin
-        );
+        assert_eq!(classify("titan-core", [".titan-pack.json", "materials/a.vtf"]), ContentType::TitanPack);
+        assert_eq!(classify("fake", [".titan-pack.json", "materials/a.vtf"]), ContentType::Skin);
         assert_eq!(classify("x", ["readme.txt"]), ContentType::Other);
     }
 
@@ -294,26 +268,12 @@ mod tests {
         for version in [1, 2] {
             let bytes = build_vpk(
                 version,
-                &[
-                    ("res", "resource/ui", "HudPlayerHealth"),
-                    ("wav", "sound/ui", "hitsound"),
-                    ("txt", " ", "readme"),
-                ],
+                &[("res", "resource/ui", "HudPlayerHealth"), ("wav", "sound/ui", "hitsound"), ("txt", " ", "readme")],
             );
             let paths = vpk_paths_from_bytes(&bytes).expect("parse");
-            assert_eq!(
-                paths,
-                [
-                    "resource/ui/hudplayerhealth.res",
-                    "sound/ui/hitsound.wav",
-                    "readme.txt"
-                ]
-            );
+            assert_eq!(paths, ["resource/ui/hudplayerhealth.res", "sound/ui/hitsound.wav", "readme.txt"]);
         }
-        assert_eq!(
-            vpk_paths_from_bytes(b"nope nope nope"),
-            Err(VpkError::NotVpk)
-        );
+        assert_eq!(vpk_paths_from_bytes(b"nope nope nope"), Err(VpkError::NotVpk));
         let mut truncated = build_vpk(1, &[("res", "a", "b")]);
         truncated.truncate(truncated.len() - 5);
         assert_eq!(vpk_paths_from_bytes(&truncated), Err(VpkError::Corrupt));

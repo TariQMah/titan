@@ -74,8 +74,7 @@ pub fn describe_job(key: &str) -> String {
 /// Redirects for content downloads: at most 5, never from https to http.
 fn download_redirect_policy() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|attempt| {
-        let downgrade = attempt.url().scheme() != "https"
-            && attempt.previous().iter().any(|u| u.scheme() == "https");
+        let downgrade = attempt.url().scheme() != "https" && attempt.previous().iter().any(|u| u.scheme() == "https");
         if attempt.previous().len() >= 5 {
             attempt.error("too many redirects")
         } else if downgrade {
@@ -126,10 +125,7 @@ impl AppState {
     /// Registers a cancellable job; fails if the same job, or one that
     /// conflicts with it (see [`JOB_BACKUP`]), is running.
     pub fn begin_job(&self, key: &str) -> AppResult<JobGuard<'_>> {
-        let mut jobs = self
-            .jobs
-            .lock()
-            .map_err(|_| AppError::Busy(describe_job(key)))?;
+        let mut jobs = self.jobs.lock().map_err(|_| AppError::Busy(describe_job(key)))?;
         if let Some(running) = jobs.keys().find(|running| jobs_conflict(running, key)) {
             return Err(AppError::Busy(describe_job(running)));
         }
@@ -186,32 +182,15 @@ mod tests {
     fn jobs_exclude_duplicates_and_backup_conflicts() {
         let state = state();
         let core = state.begin_job("content:core").expect("core");
-        assert!(matches!(
-            state.begin_job("content:core"),
-            Err(AppError::Busy(_))
-        ));
-        let maps = state
-            .begin_job("content:maps")
-            .expect("independent packs run together");
-        let busy = state
-            .begin_job(JOB_BACKUP)
-            .err()
-            .expect("restore waits for installs");
+        assert!(matches!(state.begin_job("content:core"), Err(AppError::Busy(_))));
+        let maps = state.begin_job("content:maps").expect("independent packs run together");
+        let busy = state.begin_job(JOB_BACKUP).err().expect("restore waits for installs");
         assert!(busy.to_string().contains("pack"), "{busy}");
         drop((core, maps));
         let backup = state.begin_job(JOB_BACKUP).expect("backup");
-        assert!(matches!(
-            state.begin_job("content:core"),
-            Err(AppError::Busy(_))
-        ));
-        let entry = state
-            .begin_job("custom:entry:hud")
-            .err()
-            .expect("entry ops wait for restore");
-        assert_eq!(
-            entry.to_string(),
-            "a backup or restore is already in progress"
-        );
+        assert!(matches!(state.begin_job("content:core"), Err(AppError::Busy(_))));
+        let entry = state.begin_job("custom:entry:hud").err().expect("entry ops wait for restore");
+        assert_eq!(entry.to_string(), "a backup or restore is already in progress");
         drop(backup);
         assert!(state.begin_job("custom:entry:hud").is_ok());
     }
