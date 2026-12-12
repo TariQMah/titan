@@ -310,6 +310,7 @@ describe("request guards", () => {
 
 	test("csrf trusts the native apps' own origins", async () => {
 		for (const origin of ["titan-desktop://auth", "hype://"]) {
+			// biome-ignore lint/performance/noAwaitInLoops: sequential requests share one viewer session
 			const res = await app.request("/api/core/notifications/read", {
 				body: JSON.stringify({ all: true }),
 				headers: {
