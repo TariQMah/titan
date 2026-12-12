@@ -36,6 +36,7 @@
     "check:lines": "bun scripts/file-lines/cli.ts",
     "check:logs": "bun scripts/log-audit.ts --fail",
     "check:notices": "bun scripts/supply/notices.ts check apps/desktop/dist/THIRD_PARTY_NOTICES.txt react react-dom @fontsource-variable/geist-mono && bun scripts/supply/notices.ts check apps/extension/.output/chrome-mv3/THIRD_PARTY_NOTICES.txt react react-dom wxt && bun scripts/supply/notices.ts check apps/extension/.output/firefox-mv2/THIRD_PARTY_NOTICES.txt react react-dom wxt",
+    "check:vendored-record": "bun scripts/game/vendored-record-gen.ts --check",
     "check-types": "turbo run check-types",
     "ci": "bun scripts/ci/check.ts",
     "ci:full": "bun scripts/ci/check.ts --profile full",
