@@ -119,7 +119,19 @@ mod dwm {
     #[link(name = "user32")]
     extern "system" {
         fn SetWindowPos(hwnd: *mut c_void, after: *mut c_void, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+        fn CreateIcon(
+            instance: *mut c_void,
+            width: i32,
+            height: i32,
+            planes: u8,
+            bits_per_pixel: u8,
+            and_bits: *const u8,
+            xor_bits: *const u8,
+        ) -> *mut c_void;
+        fn SendMessageW(hwnd: *mut c_void, msg: u32, wparam: usize, lparam: isize) -> isize;
     }
+    const WM_SETICON: u32 = 0x0080;
+    const ICON_SMALL: usize = 0;
     const SWP_NOSIZE: u32 = 0x1;
     const SWP_NOMOVE: u32 = 0x2;
     const SWP_NOZORDER: u32 = 0x4;
@@ -133,8 +145,33 @@ mod dwm {
         unsafe { DwmSetWindowAttribute(hwnd, attribute, std::ptr::from_ref(&value).cast(), 4) >= 0 }
     }
 
+    /// A fully transparent 16x16 icon, made once (the handle lives as long as
+    /// the process).
+    fn blank_icon() -> *mut c_void {
+        static ICON: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *ICON.get_or_init(|| {
+            // Monochrome masks, 2 bytes per row: AND all set and XOR all clear
+            // is "transparent" for every pixel.
+            let and_bits = [0xFFu8; 32];
+            let xor_bits = [0u8; 32];
+            // SAFETY: both masks hold 16 rows of 16 bits, as the size says.
+            unsafe { CreateIcon(std::ptr::null_mut(), 16, 16, 1, 1, and_bits.as_ptr(), xor_bits.as_ptr()) as usize }
+        }) as *mut c_void
+    }
+
     /// Hides the caption text and icon, keeping the buttons.
+    ///
+    /// The caption icon is the window's small icon; Windows 11 still draws it
+    /// with `WTNCA_NODRAWICON` set, so the small icon is a transparent one too.
+    /// The taskbar and Alt+Tab use the big icon, which stays the app's.
     pub fn hide_caption_text_and_icon(hwnd: *mut c_void) -> bool {
+        let blank = blank_icon();
+        if !blank.is_null() {
+            // SAFETY: live window handle; WM_SETICON takes an HICON in lparam.
+            unsafe {
+                SendMessageW(hwnd, WM_SETICON, ICON_SMALL, blank as isize);
+            }
+        }
         let options = WtaOptions {
             flags: WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON,
             mask: WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON,
