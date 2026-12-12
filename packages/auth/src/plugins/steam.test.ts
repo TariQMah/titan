@@ -12,6 +12,7 @@ import { BAN_TOKEN_TTL_SECONDS, verifyBanToken } from "../lib/ban-token";
 import type { SteamCodeExchangeResult } from "./steam";
 import {
 	isCustomScheme,
+	isDesktopCallback,
 	nativeRedirectGuard,
 	pkceChallenge,
 	SIGN_IN_VIA_BROWSER_SESSION,
@@ -398,6 +399,34 @@ describe("desktop sign-in from a browser already signed in to titan.tf", () => {
 			const res = await start(auth, desktopQuery, cookie);
 			expect(res.status).toBe(302);
 			expect(res.headers.get("location")).toStartWith(STEAM_OPENID_ENDPOINT);
+		}
+	});
+
+	test("only Titan Desktop's callback takes the shortcut; the phone app goes through Steam", async () => {
+		const auth = createTestAuth();
+		const cookie = cookiesOf(await signIn(auth, { callbackURL: "/" }));
+		for (const query of [
+			{ ...desktopQuery, callbackURL: APP_CALLBACK },
+			{ ...desktopQuery, callbackURL: "hype://" },
+			{ ...desktopQuery, errorCallbackURL: APP_CALLBACK },
+		]) {
+			// biome-ignore lint/performance/noAwaitInLoops: sequential requests share one auth instance
+			const res = await start(auth, query, cookie);
+			expect(res.status).toBe(302);
+			expect(res.headers.get("location")).toStartWith(STEAM_OPENID_ENDPOINT);
+		}
+		expect(isDesktopCallback(DESKTOP_CALLBACK)).toBe(true);
+		expect(isDesktopCallback("titan-desktop://auth")).toBe(true);
+		for (const url of [
+			"hype://auth",
+			"exp://192.168.1.2:8081/--/",
+			"titan-desktop://other",
+			"titan-desktop://auth/x",
+			"titan-desktop://user@auth",
+			`${BASE}/auth`,
+			"/auth",
+		]) {
+			expect(isDesktopCallback(url), url).toBe(false);
 		}
 	});
 

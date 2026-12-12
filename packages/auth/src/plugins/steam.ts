@@ -55,6 +55,7 @@ import { generateRandomString, makeSignature } from "better-auth/crypto";
 import { z } from "zod";
 
 import { signBanToken } from "../lib/ban-token";
+import { DESKTOP_APP_ORIGIN } from "../lib/origins";
 import {
 	nativeConfirmPage,
 	nativeMessagePage,
@@ -249,6 +250,28 @@ function parseStoredCode(value: string): StoredCode | null {
 export function isCustomScheme(url: string): boolean {
 	const scheme = schemeOf(url);
 	return scheme !== null && scheme !== "http:" && scheme !== "https:";
+}
+
+const DESKTOP_CALLBACK = new URL(DESKTOP_APP_ORIGIN);
+
+/**
+ * True only for Titan Desktop's own callback (`titan-desktop://auth`, any
+ * query). The signed-in shortcut is limited to it: the phone app (`hype:`),
+ * Expo Go (`exp:`) and every other scheme keep the Steam flow.
+ */
+export function isDesktopCallback(url: string): boolean {
+	try {
+		const target = new URL(url);
+		return (
+			target.protocol === DESKTOP_CALLBACK.protocol &&
+			target.host === DESKTOP_CALLBACK.host &&
+			(target.pathname === "" || target.pathname === "/") &&
+			!target.username &&
+			!target.password
+		);
+	} catch {
+		return false;
+	}
 }
 
 /** Appends query parameters to a (possibly custom-scheme) URL, keeping its query. */
@@ -457,7 +480,8 @@ function isOwnSignIn(session: Record<string, unknown>): boolean {
  * user still taps Continue, and the code still needs the app's PKCE
  * verifier). The page holds no code: Continue POSTs a single-use token bound
  * to this session, and only that POST issues the code, in a redirect
- * (`continueSignedIn`), so no script on our origin can read it from the page. `prompt=login`, a web callback, an account without a SteamID or
+ * (`continueSignedIn`), so no script on our origin can read it from the page.
+ * Only Titan Desktop's callback takes the shortcut (`isDesktopCallback`). `prompt=login`, a web callback, an account without a SteamID or
  * no session keep the Steam flow, and so does a session that is not the
  * player's own sign-in: a staff member viewing as the player
  * (`impersonatedBy`) or a restricted in-game session (`scope`). The session
@@ -471,12 +495,15 @@ async function signedInHandOff(
 	const { callbackURL, codeChallenge } = input;
 	if (
 		input.prompt === "login" ||
-		!(callbackURL && isCustomScheme(callbackURL)) ||
+		!(callbackURL && isDesktopCallback(callbackURL)) ||
 		!(codeChallenge && input.codeChallengeMethod === "S256")
 	) {
 		return null;
 	}
 	const errorCallbackURL = input.errorCallbackURL || callbackURL;
+	if (!isDesktopCallback(errorCallbackURL)) {
+		return null;
+	}
 	assertTrusted(ctx, callbackURL, "callbackURL");
 	assertTrusted(ctx, errorCallbackURL, "errorCallbackURL");
 	const session = await getSessionFromCtx(ctx).catch(() => null);
@@ -580,6 +607,9 @@ async function continueSignedIn(
 		return expired();
 	}
 	assertTrusted(ctx, pending.callbackURL, "callbackURL");
+	if (!isDesktopCallback(pending.callbackURL)) {
+		return expired();
+	}
 	const code = await issueCode(ctx, {
 		codeChallenge: pending.codeChallenge,
 		userId: pending.userId,
