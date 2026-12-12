@@ -38,6 +38,17 @@
 	--ln-ink: #1c1a17;
 }
 
+/*
+ * The window is the sidebar colour right up to the frame: no page gutter
+ * (the site's `scrollbar-gutter: stable` left a 10 px strip of --background
+ * at the right edge) and nothing under #root but the window colour.
+ */
+html,
+body {
+	background: var(--sidebar);
+	scrollbar-gutter: auto;
+}
+
 html,
 body,
 #root {
