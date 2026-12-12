@@ -15,6 +15,7 @@ export const steamClient = () =>
 		pathMethods: {
 			"/sign-in/steam": "POST",
 			"/steam/callback": "GET",
+			"/steam/desktop/continue": "POST",
 			"/steam/desktop/exchange": "POST",
 			"/steam/exchange": "POST",
 			"/steam/sign-in": "GET",

@@ -28,6 +28,9 @@ const DESKTOP_CALLBACK = "titan-desktop://auth?state=0123456789abcdef";
 const APP_CALLBACK = "hype://auth";
 const CODE_RE = /^[A-Za-z0-9]{48}$/u;
 const CONTINUE_LINK_RE = /<a class="go" href="(?<href>[^"]+)"/u;
+const CONTINUE_FORM_RE =
+	/<form method="post" action="(?<action>[^"]+)"><input type="hidden" name="token" value="(?<token>[^"]+)">/u;
+const DESKTOP_CODE_RE = /code=|[A-Za-z0-9]{48}(?![A-Za-z0-9])/u;
 const EXPIRED_STATE_COOKIE_RE = /steam_state=;.*Max-Age=0/iu;
 
 const fakeSteam = (async () =>
@@ -240,6 +243,48 @@ describe("desktop sign-in from a browser already signed in to titan.tf", () => {
 			)
 		);
 
+	/** The page's Continue form: where it posts and its single-use token. */
+	async function continueForm(res: Response) {
+		expect(res.status).toBe(200);
+		expect(res.headers.get("location")).toBeNull();
+		const html = await res.text();
+		const match = CONTINUE_FORM_RE.exec(html);
+		expect(match).not.toBeNull();
+		return {
+			action: match?.groups?.action ?? "",
+			html,
+			token: match?.groups?.token ?? "",
+		};
+	}
+
+	/** Taps Continue: the form POST from our origin with `cookie`. */
+	function tapContinue(
+		auth: Auth,
+		form: { action: string; token: string },
+		cookie: string
+	) {
+		return auth.handler(
+			new Request(form.action, {
+				body: new URLSearchParams({ token: form.token }).toString(),
+				headers: {
+					"content-type": "application/x-www-form-urlencoded",
+					cookie,
+					origin: BASE,
+					"sec-fetch-site": "same-origin",
+				},
+				method: "POST",
+			})
+		);
+	}
+
+	/** Shortcut page → Continue → the app link the redirect carries. */
+	async function shortcutTarget(auth: Auth, cookie: string): Promise<URL> {
+		const form = await continueForm(await start(auth, desktopQuery, cookie));
+		const res = await tapContinue(auth, form, cookie);
+		expect(res.status).toBe(302);
+		return new URL(res.headers.get("location") ?? "");
+	}
+
 	test("skips Steam and asks to continue as the signed-in account", async () => {
 		const auth = createTestAuth();
 		const web = await signIn(auth, { callbackURL: "/" });
@@ -251,7 +296,8 @@ describe("desktop sign-in from a browser already signed in to titan.tf", () => {
 		const html = await res.clone().text();
 		expect(html).toContain("Use another Steam account");
 		expect(html).toContain("prompt=login");
-		const target = new URL(await confirmTarget(res));
+		const target = await shortcutTarget(auth, cookie);
+		expect(target.protocol).toBe("titan-desktop:");
 		expect(target.searchParams.get("state")).toBe("0123456789abcdef");
 		const ok = await exchange(
 			auth,
@@ -265,8 +311,7 @@ describe("desktop sign-in from a browser already signed in to titan.tf", () => {
 	test("the session it hands over is marked and never a fresh sign-in", async () => {
 		const auth = createTestAuth();
 		const cookie = cookiesOf(await signIn(auth, { callbackURL: "/" }));
-		const res = await start(auth, desktopQuery, cookie);
-		const target = new URL(await confirmTarget(res));
+		const target = await shortcutTarget(auth, cookie);
 		const ok = await exchange(
 			auth,
 			target.searchParams.get("code") ?? "",
@@ -282,6 +327,58 @@ describe("desktop sign-in from a browser already signed in to titan.tf", () => {
 		);
 		const steamOk = await exchange(auth, steamCode ?? "", VERIFIER);
 		expect((await sessionOf(auth, cookiesOf(steamOk)))?.signInVia).toBeFalsy();
+	});
+
+	test("the page holds no code; only the Continue POST issues one", async () => {
+		const auth = createTestAuth();
+		const cookie = cookiesOf(await signIn(auth, { callbackURL: "/" }));
+		const res = await start(auth, desktopQuery, cookie);
+		const csp = res.headers.get("content-security-policy") ?? "";
+		expect(csp).toContain("form-action 'self' titan-desktop:");
+		expect(res.headers.get("cross-origin-opener-policy")).toBe("same-origin");
+		expect(res.headers.get("referrer-policy")).toBe("same-origin");
+		const form = await continueForm(res);
+		expect(form.action).toBe(`${BASE}/api/auth/steam/desktop/continue`);
+		expect(form.html.replace(form.token, "")).not.toMatch(DESKTOP_CODE_RE);
+		// No code exists until Continue: nothing to redeem yet.
+		const ctx = await auth.$context;
+		const pending = await ctx.adapter.findMany<{ identifier: string }>({
+			model: "verification",
+		});
+		expect(
+			pending.some((v) => v.identifier.startsWith("steam-desktop-code:"))
+		).toBe(false);
+		// The token is not a code.
+		expect((await exchange(auth, form.token, VERIFIER)).status).toBe(401);
+
+		const go = await tapContinue(auth, form, cookie);
+		expect(go.status).toBe(302);
+		const code =
+			new URL(go.headers.get("location") ?? "").searchParams.get("code") ?? "";
+		expect(code).toMatch(CODE_RE);
+		// Single use.
+		const again = await tapContinue(auth, form, cookie);
+		expect(again.status).toBe(400);
+		expect(again.headers.get("location")).toBeNull();
+		expect(await again.text()).toContain("Sign-in expired");
+	});
+
+	test("the Continue token works only for the session that was shown the page", async () => {
+		const auth = createTestAuth();
+		const cookie = cookiesOf(await signIn(auth, { callbackURL: "/" }));
+		const userId = String((await sessionOf(auth, cookie))?.userId);
+		const form = await continueForm(await start(auth, desktopQuery, cookie));
+		const otherSession = await mintCookie(auth, userId, {});
+		const refused = await tapContinue(auth, form, otherSession);
+		expect(refused.status).toBe(400);
+		expect(refused.headers.get("location")).toBeNull();
+		// Burnt by the refused attempt.
+		expect((await tapContinue(auth, form, cookie)).status).toBe(400);
+
+		const signedOut = await continueForm(
+			await start(auth, desktopQuery, cookie)
+		);
+		expect((await tapContinue(auth, signedOut, "")).status).toBe(400);
 	});
 
 	test("staff viewing as the player and scoped sessions go through Steam", async () => {

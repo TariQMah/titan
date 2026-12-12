@@ -32,6 +32,9 @@
  * with a confirmation page on our origin naming the account and the app, and
  * only the user's tap on "Continue" opens `callbackURL?code=…`. Claimed https
  * callbacks (App Links / Universal Links on a trusted origin) skip it.
+ * Titan Desktop's signed-in shortcut (no Steam round trip) puts no code in its
+ * page at all: Continue POSTs a single-use token to
+ * /api/auth/steam/desktop/continue, which answers with the redirect.
  * The session itself is created only when a code is redeemed with the right
  * verifier, so an unredeemed or intercepted code leaves no credential behind.
  * `nativeRedirectGuard()` strips any `?cookie=` hand-off other plugins (e.g.
@@ -52,7 +55,11 @@ import { generateRandomString, makeSignature } from "better-auth/crypto";
 import { z } from "zod";
 
 import { signBanToken } from "../lib/ban-token";
-import { nativeConfirmPage, schemeOf } from "./steam-confirm-page";
+import {
+	nativeConfirmPage,
+	nativeMessagePage,
+	schemeOf,
+} from "./steam-confirm-page";
 import type { OpenIdFields } from "./steam-openid-fields";
 import {
 	checkAuthenticationBody,
@@ -61,7 +68,11 @@ import {
 import type { SteamUser } from "./steam-user";
 import { findOrCreateSteamUser } from "./steam-user";
 
-export { NATIVE_APP_NAMES, nativeConfirmPage } from "./steam-confirm-page";
+export {
+	NATIVE_APP_NAMES,
+	nativeConfirmPage,
+	nativeMessagePage,
+} from "./steam-confirm-page";
 
 export const STEAM_OPENID_ENDPOINT = "https://steamcommunity.com/openid/login";
 const OPENID_NS = "http://specs.openid.net/auth/2.0";
@@ -76,9 +87,13 @@ const CALLBACK_PATH = "/steam/callback";
 const SIGN_IN_PATH = "/steam/sign-in";
 const EXCHANGE_PATH = "/steam/exchange";
 const DESKTOP_EXCHANGE_PATH = "/steam/desktop/exchange";
+const DESKTOP_CONTINUE_PATH = "/steam/desktop/continue";
 const CODE_PREFIX = "steam-desktop-code:";
+const CONTINUE_PREFIX = "steam-desktop-continue:";
 const CODE_TTL_SECONDS = 60;
 const CODE_RE = /^[A-Za-z0-9]{48}$/u;
+/** Single-use Continue token of the signed-in shortcut (same shape as a code). */
+const CONTINUE_TOKEN_RE = CODE_RE;
 /** RFC 7636: S256(verifier) as base64url without padding. */
 const CHALLENGE_RE = /^[A-Za-z0-9_-]{43}$/u;
 const VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/u;
@@ -144,6 +159,17 @@ interface StoredCode {
 	via?: typeof SIGN_IN_VIA_BROWSER_SESSION;
 }
 
+/**
+ * The signed-in shortcut's pending Continue: what the code will be issued for,
+ * bound to the browser session that was shown the page.
+ */
+interface StoredContinue {
+	callbackURL: string;
+	codeChallenge: string;
+	sessionId: string;
+	userId: string;
+}
+
 /** Body of `POST /api/auth/steam/exchange`. */
 export interface SteamCodeExchangeResult {
 	/** Session cookie name (`hype.session_token`, `__Secure-` prefixed over https). */
@@ -170,6 +196,10 @@ const signInQuerySchema = z.object({
 	errorCallbackURL: z.string().max(2048).optional(),
 	/** `login`: always go through Steam, even with a titan.tf session. */
 	prompt: z.literal("login").optional(),
+});
+
+const continueBodySchema = z.object({
+	token: z.string().regex(CONTINUE_TOKEN_RE),
 });
 
 const exchangeBodySchema = z.object({
@@ -383,22 +413,13 @@ async function handOffCode(
 		codeChallenge: string;
 		steamId: string;
 		stored: StoredState;
-		switchURL?: string;
 		user: SteamUser;
-		via?: StoredCode["via"];
 	}
 ) {
 	const { stored, user } = input;
-	const code = generateRandomString(48, "a-z", "A-Z", "0-9");
-	const value: StoredCode = {
+	const code = await issueCode(ctx, {
 		codeChallenge: input.codeChallenge,
 		userId: user.id,
-		...(input.via ? { via: input.via } : {}),
-	};
-	await ctx.context.internalAdapter.createVerificationValue({
-		expiresAt: new Date(Date.now() + CODE_TTL_SECONDS * 1000),
-		identifier: `${CODE_PREFIX}${code}`,
-		value: JSON.stringify(value),
 	});
 	const continueURL = withParams(stored.callbackURL, { code });
 	if (!isCustomScheme(stored.callbackURL)) {
@@ -407,9 +428,19 @@ async function handOffCode(
 	return nativeConfirmPage({
 		account: { image: user.image, name: user.name, steamId: input.steamId },
 		cancelURL: withParams(stored.errorCallbackURL, { error: "access_denied" }),
-		continueURL,
-		switchURL: input.switchURL,
+		proceed: { kind: "link", url: continueURL },
 	});
+}
+
+/** Stores a one-time code (60 s) for `value` and returns it. */
+async function issueCode(ctx: Ctx, value: StoredCode): Promise<string> {
+	const code = generateRandomString(48, "a-z", "A-Z", "0-9");
+	await ctx.context.internalAdapter.createVerificationValue({
+		expiresAt: new Date(Date.now() + CODE_TTL_SECONDS * 1000),
+		identifier: `${CODE_PREFIX}${code}`,
+		value: JSON.stringify(value),
+	});
+	return code;
 }
 
 /**
@@ -422,9 +453,11 @@ function isOwnSignIn(session: Record<string, unknown>): boolean {
 
 /**
  * Native sign-in from a browser that already holds a titan.tf session: no
- * Steam round trip, straight to the same confirmation page for that account
- * (the user still taps Continue, and the code still needs the app's PKCE
- * verifier). `prompt=login`, a web callback, an account without a SteamID or
+ * Steam round trip, straight to a confirmation page for that account (the
+ * user still taps Continue, and the code still needs the app's PKCE
+ * verifier). The page holds no code: Continue POSTs a single-use token bound
+ * to this session, and only that POST issues the code, in a redirect
+ * (`continueSignedIn`), so no script on our origin can read it from the page. `prompt=login`, a web callback, an account without a SteamID or
  * no session keep the Steam flow, and so does a session that is not the
  * player's own sign-in: a staff member viewing as the player
  * (`impersonatedBy`) or a restricted in-game session (`scope`). The session
@@ -467,14 +500,93 @@ async function signedInHandOff(
 			switchURL.searchParams.set(key, value);
 		}
 	}
-	return handOffCode(ctx, {
+	const token = generateRandomString(48, "a-z", "A-Z", "0-9");
+	const pending: StoredContinue = {
+		callbackURL,
 		codeChallenge,
-		steamId,
-		stored: { callbackURL, codeChallenge, errorCallbackURL },
+		sessionId: session.session.id,
+		userId: user.id,
+	};
+	await ctx.context.internalAdapter.createVerificationValue({
+		expiresAt: new Date(Date.now() + STATE_TTL_SECONDS * 1000),
+		identifier: `${CONTINUE_PREFIX}${token}`,
+		value: JSON.stringify(pending),
+	});
+	return nativeConfirmPage({
+		account: { image: user.image, name: user.name, steamId },
+		cancelURL: withParams(errorCallbackURL, { error: "access_denied" }),
+		proceed: {
+			action: `${ctx.context.baseURL}${DESKTOP_CONTINUE_PATH}`,
+			appURL: callbackURL,
+			kind: "post",
+			token,
+		},
 		switchURL: switchURL.toString(),
-		user,
+	});
+}
+
+function parseStoredContinue(value: string): StoredContinue | null {
+	try {
+		const parsed = JSON.parse(value) as Partial<StoredContinue>;
+		return typeof parsed.callbackURL === "string" &&
+			typeof parsed.codeChallenge === "string" &&
+			typeof parsed.sessionId === "string" &&
+			typeof parsed.userId === "string"
+			? {
+					callbackURL: parsed.callbackURL,
+					codeChallenge: parsed.codeChallenge,
+					sessionId: parsed.sessionId,
+					userId: parsed.userId,
+				}
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The shortcut page's Continue (form POST from our origin): consumes the
+ * single-use token, checks it belongs to the session making the request, and
+ * only then issues the code, straight into a redirect to the app.
+ */
+async function continueSignedIn(
+	ctx: Ctx,
+	body: z.infer<typeof continueBodySchema>
+) {
+	const expired = () =>
+		nativeMessagePage({
+			message:
+				"This sign-in page has expired or was already used. Start the sign-in again from Titan Desktop.",
+			status: 400,
+			title: "Sign-in expired",
+		});
+	const verification =
+		await ctx.context.internalAdapter.consumeVerificationValue(
+			`${CONTINUE_PREFIX}${body.token}`
+		);
+	const pending = verification ? parseStoredContinue(verification.value) : null;
+	if (!pending) {
+		return expired();
+	}
+	const session = await getSessionFromCtx(ctx).catch(() => null);
+	if (
+		!(
+			session &&
+			session.session.id === pending.sessionId &&
+			session.user.id === pending.userId &&
+			isOwnSignIn(session.session)
+		)
+	) {
+		return expired();
+	}
+	assertTrusted(ctx, pending.callbackURL, "callbackURL");
+	const code = await issueCode(ctx, {
+		codeChallenge: pending.codeChallenge,
+		userId: pending.userId,
 		via: SIGN_IN_VIA_BROWSER_SESSION,
 	});
+	ctx.setHeader("cache-control", "no-store");
+	return ctx.redirect(withParams(pending.callbackURL, { code }));
 }
 
 export const steam = (options: SteamPluginOptions = {}) => {
@@ -693,6 +805,28 @@ export const steam = (options: SteamPluginOptions = {}) => {
 			 * Desktop code exchange (Titan Desktop): same as `/steam/exchange`
 			 * but answers with the session cookie in `Set-Cookie`.
 			 */
+			/**
+			 * Continue on the signed-in shortcut's page (form POST): issues the
+			 * code and redirects to the app with it.
+			 */
+			steamDesktopContinue: createAuthEndpoint(
+				DESKTOP_CONTINUE_PATH,
+				{
+					body: continueBodySchema,
+					// The confirm page's own <form> posts here; nothing else does.
+					metadata: {
+						allowedMediaTypes: ["application/x-www-form-urlencoded"],
+					},
+					method: "POST",
+				},
+				async (ctx) => {
+					const result = await continueSignedIn(ctx, ctx.body);
+					if (result instanceof Response) {
+						return result;
+					}
+					throw result;
+				}
+			),
 			steamDesktopExchange: createAuthEndpoint(
 				DESKTOP_EXCHANGE_PATH,
 				{ body: exchangeBodySchema, method: "POST" },

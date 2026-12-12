@@ -226,6 +226,7 @@ export function createAuth(
 			customRules: {
 				"/sign-in/steam": { max: 10, window: 60 },
 				"/steam/callback": { max: 20, window: 60 },
+				"/steam/desktop/continue": { max: 10, window: 60 },
 				"/steam/desktop/exchange": { max: 10, window: 60 },
 				"/steam/exchange": { max: 10, window: 60 },
 				"/steam/sign-in": { max: 10, window: 60 },
