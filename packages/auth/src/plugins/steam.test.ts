@@ -6,6 +6,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { makeSignature } from "better-auth/crypto";
 
 import { BAN_TOKEN_TTL_SECONDS, verifyBanToken } from "../lib/ban-token";
 import type { SteamCodeExchangeResult } from "./steam";
@@ -13,12 +14,14 @@ import {
 	isCustomScheme,
 	nativeRedirectGuard,
 	pkceChallenge,
+	SIGN_IN_VIA_BROWSER_SESSION,
 	STEAM_OPENID_ENDPOINT,
 	steam,
 	verifyPkce,
 } from "./steam";
 
 const BASE = "http://localhost:3000";
+const SECRET = "test-secret-test-secret-test-secret";
 const STEAM_ID = "76561198000000001";
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const DESKTOP_CALLBACK = "titan-desktop://auth?state=0123456789abcdef";
@@ -42,7 +45,14 @@ function createTestAuth() {
 			verification: [],
 		}),
 		plugins: [steam({ fetch: fakeSteam }), nativeRedirectGuard()],
-		secret: "test-secret-test-secret-test-secret",
+		secret: SECRET,
+		// What the admin plugin (`impersonatedBy`) and the app (`scope`) add.
+		session: {
+			additionalFields: {
+				impersonatedBy: { input: false, required: false, type: "string" },
+				scope: { input: false, required: false, type: "string" },
+			},
+		},
 		trustedOrigins: ["titan-desktop://auth", "hype://"],
 		user: {
 			additionalFields: {
@@ -243,24 +253,102 @@ describe("desktop sign-in from a browser already signed in to titan.tf", () => {
 		expect(html).toContain("prompt=login");
 		const target = new URL(await confirmTarget(res));
 		expect(target.searchParams.get("state")).toBe("0123456789abcdef");
-		const ok = await exchange(auth, target.searchParams.get("code") ?? "", VERIFIER);
+		const ok = await exchange(
+			auth,
+			target.searchParams.get("code") ?? "",
+			VERIFIER
+		);
 		expect(ok.status).toBe(200);
 		expect(cookiesOf(ok)).toContain(".session_token=");
+	});
+
+	test("the session it hands over is marked and never a fresh sign-in", async () => {
+		const auth = createTestAuth();
+		const cookie = cookiesOf(await signIn(auth, { callbackURL: "/" }));
+		const res = await start(auth, desktopQuery, cookie);
+		const target = new URL(await confirmTarget(res));
+		const ok = await exchange(
+			auth,
+			target.searchParams.get("code") ?? "",
+			VERIFIER
+		);
+		const handedOff = await sessionOf(auth, cookiesOf(ok));
+		expect(handedOff?.signInVia).toBe(SIGN_IN_VIA_BROWSER_SESSION);
+
+		// A Steam sign-in for the desktop carries no marker.
+		const viaSteam = await signIn(auth, desktopQuery);
+		const steamCode = new URL(await confirmTarget(viaSteam)).searchParams.get(
+			"code"
+		);
+		const steamOk = await exchange(auth, steamCode ?? "", VERIFIER);
+		expect((await sessionOf(auth, cookiesOf(steamOk)))?.signInVia).toBeFalsy();
+	});
+
+	test("staff viewing as the player and scoped sessions go through Steam", async () => {
+		const auth = createTestAuth();
+		const web = await sessionOf(
+			auth,
+			cookiesOf(await signIn(auth, { callbackURL: "/" }))
+		);
+		const userId = String(web?.userId);
+		for (const override of [
+			{ impersonatedBy: "staff-user-id" },
+			{ scope: "game-motd" },
+		]) {
+			// biome-ignore lint/performance/noAwaitInLoops: sequential requests share one auth instance
+			const cookie = await mintCookie(auth, userId, override);
+			expect(await sessionOf(auth, cookie)).toMatchObject(override);
+			const res = await start(auth, desktopQuery, cookie);
+			expect(res.status).toBe(302);
+			expect(res.headers.get("location")).toStartWith(STEAM_OPENID_ENDPOINT);
+		}
 	});
 
 	test("prompt=login, a missing challenge or no session keep the Steam flow", async () => {
 		const auth = createTestAuth();
 		const cookie = cookiesOf(await signIn(auth, { callbackURL: "/" }));
-		const forced = await start(auth, { ...desktopQuery, prompt: "login" }, cookie);
+		const forced = await start(
+			auth,
+			{ ...desktopQuery, prompt: "login" },
+			cookie
+		);
 		expect(forced.status).toBe(302);
 		expect(forced.headers.get("location")).toStartWith(STEAM_OPENID_ENDPOINT);
-		const noChallenge = await start(auth, { callbackURL: DESKTOP_CALLBACK }, cookie);
+		const noChallenge = await start(
+			auth,
+			{ callbackURL: DESKTOP_CALLBACK },
+			cookie
+		);
 		expect(noChallenge.status).toBe(400);
 		const signedOut = await start(auth, desktopQuery, "");
 		expect(signedOut.status).toBe(302);
-		expect(signedOut.headers.get("location")).toStartWith(STEAM_OPENID_ENDPOINT);
+		expect(signedOut.headers.get("location")).toStartWith(
+			STEAM_OPENID_ENDPOINT
+		);
 	});
 });
+
+/** The session row behind a cookie header, as Better Auth returns it. */
+async function sessionOf(auth: Auth, cookie: string) {
+	const found = await auth.api.getSession({ headers: new Headers({ cookie }) });
+	return found?.session as Record<string, unknown> | undefined;
+}
+
+/** A signed session cookie for a session created with `override` fields. */
+async function mintCookie(
+	auth: Auth,
+	userId: string,
+	override: Record<string, unknown>
+): Promise<string> {
+	const ctx = await auth.$context;
+	const session = await ctx.internalAdapter.createSession(
+		userId,
+		false,
+		override
+	);
+	const signature = await makeSignature(session.token, SECRET);
+	return `better-auth.session_token=${encodeURIComponent(`${session.token}.${signature}`)}`;
+}
 
 async function appCode(auth: Auth): Promise<string> {
 	const res = await signIn(auth, {
@@ -432,7 +520,7 @@ describe("native redirect guard", () => {
 				verification: [],
 			}),
 			plugins: [leaky, nativeRedirectGuard()],
-			secret: "test-secret-test-secret-test-secret",
+			secret: SECRET,
 		});
 		const res = await auth.handler(new Request(`${BASE}/api/auth/ok`));
 		expect(res.headers.get("location")).toBe("hype://auth?a=1");

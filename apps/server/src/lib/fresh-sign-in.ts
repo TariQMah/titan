@@ -17,6 +17,7 @@ interface SessionLike {
 	createdAt?: Date | string | null;
 	impersonatedBy?: string | null;
 	scope?: string | null;
+	signInVia?: string | null;
 }
 
 /** True when `session` is a normal sign-in younger than FRESH_SIGNIN_SECONDS. */
@@ -24,7 +25,12 @@ export function isFreshSignIn(
 	session: SessionLike | null | undefined,
 	now = Date.now()
 ): boolean {
-	if (!session?.createdAt || session.scope || session.impersonatedBy) {
+	if (
+		!session?.createdAt ||
+		session.scope ||
+		session.impersonatedBy ||
+		session.signInVia
+	) {
 		return false;
 	}
 	const created = new Date(session.createdAt).getTime();

@@ -127,10 +127,21 @@ interface StoredState {
 	errorCallbackURL: string;
 }
 
+/**
+ * `session.signInVia` of a session that did not come from a Steam sign-in
+ * itself: Titan Desktop's shortcut minted it from a titan.tf browser session.
+ * Such a session never counts as a fresh sign-in (the server's
+ * `isFreshSignIn`), so a borrowed or stolen site cookie cannot be turned into
+ * one that may export or delete the account.
+ */
+export const SIGN_IN_VIA_BROWSER_SESSION = "browser-session";
+
 /** A one-time code: the session is created only when it is redeemed. */
 interface StoredCode {
 	codeChallenge: string;
 	userId: string;
+	/** Set when the code came from an existing session, not from Steam. */
+	via?: typeof SIGN_IN_VIA_BROWSER_SESSION;
 }
 
 /** Body of `POST /api/auth/steam/exchange`. */
@@ -181,10 +192,21 @@ export function verifyPkce(verifier: string, challenge: string): boolean {
 function parseStoredCode(value: string): StoredCode | null {
 	try {
 		const parsed = JSON.parse(value) as Partial<StoredCode>;
-		return typeof parsed.codeChallenge === "string" &&
-			typeof parsed.userId === "string"
-			? { codeChallenge: parsed.codeChallenge, userId: parsed.userId }
-			: null;
+		if (
+			!(
+				typeof parsed.codeChallenge === "string" &&
+				typeof parsed.userId === "string"
+			)
+		) {
+			return null;
+		}
+		return {
+			codeChallenge: parsed.codeChallenge,
+			userId: parsed.userId,
+			...(parsed.via === SIGN_IN_VIA_BROWSER_SESSION
+				? { via: SIGN_IN_VIA_BROWSER_SESSION }
+				: {}),
+		};
 	} catch {
 		return null;
 	}
@@ -363,6 +385,7 @@ async function handOffCode(
 		stored: StoredState;
 		switchURL?: string;
 		user: SteamUser;
+		via?: StoredCode["via"];
 	}
 ) {
 	const { stored, user } = input;
@@ -370,6 +393,7 @@ async function handOffCode(
 	const value: StoredCode = {
 		codeChallenge: input.codeChallenge,
 		userId: user.id,
+		...(input.via ? { via: input.via } : {}),
 	};
 	await ctx.context.internalAdapter.createVerificationValue({
 		expiresAt: new Date(Date.now() + CODE_TTL_SECONDS * 1000),
@@ -389,11 +413,23 @@ async function handOffCode(
 }
 
 /**
+ * True for a session the player got by signing in themselves: not staff
+ * viewing as the player, not a restricted (scoped) session.
+ */
+function isOwnSignIn(session: Record<string, unknown>): boolean {
+	return !(session.impersonatedBy || session.scope);
+}
+
+/**
  * Native sign-in from a browser that already holds a titan.tf session: no
  * Steam round trip, straight to the same confirmation page for that account
  * (the user still taps Continue, and the code still needs the app's PKCE
  * verifier). `prompt=login`, a web callback, an account without a SteamID or
- * no session keep the Steam flow.
+ * no session keep the Steam flow, and so does a session that is not the
+ * player's own sign-in: a staff member viewing as the player
+ * (`impersonatedBy`) or a restricted in-game session (`scope`). The session
+ * the code later creates is marked `signInVia: "browser-session"`, so it never
+ * passes the fresh sign-in check for account export or deletion.
  */
 async function signedInHandOff(
 	ctx: Ctx,
@@ -411,9 +447,12 @@ async function signedInHandOff(
 	assertTrusted(ctx, callbackURL, "callbackURL");
 	assertTrusted(ctx, errorCallbackURL, "errorCallbackURL");
 	const session = await getSessionFromCtx(ctx).catch(() => null);
-	const user = session?.user as SteamUser | undefined;
-	const steamId = user?.steamId;
-	if (!(user && typeof steamId === "string")) {
+	if (!(session && isOwnSignIn(session.session))) {
+		return null;
+	}
+	const user = session.user as SteamUser;
+	const { steamId } = user;
+	if (typeof steamId !== "string") {
 		return null;
 	}
 	const switchURL = new URL(
@@ -434,6 +473,7 @@ async function signedInHandOff(
 		stored: { callbackURL, codeChallenge, errorCallbackURL },
 		switchURL: switchURL.toString(),
 		user,
+		via: SIGN_IN_VIA_BROWSER_SESSION,
 	});
 }
 
@@ -589,7 +629,11 @@ export const steam = (options: SteamPluginOptions = {}) => {
 		if (!user) {
 			throw invalid();
 		}
-		const session = await ctx.context.internalAdapter.createSession(user.id);
+		const session = await ctx.context.internalAdapter.createSession(
+			user.id,
+			false,
+			stored.via ? { signInVia: stored.via } : undefined
+		);
 		return { session, user };
 	};
 
@@ -704,6 +748,14 @@ export const steam = (options: SteamPluginOptions = {}) => {
 			),
 		},
 		id: "steam",
+		schema: {
+			session: {
+				fields: {
+					/** `browser-session` (SIGN_IN_VIA_BROWSER_SESSION); unset for a Steam sign-in. */
+					signInVia: { input: false, required: false, type: "string" },
+				},
+			},
+		},
 	} satisfies BetterAuthPlugin;
 };
 
