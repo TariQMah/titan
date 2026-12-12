@@ -1,11 +1,11 @@
 // Pure helpers of the chat page (pages/chat.tsx), kept apart for unit tests.
-import type { ChatMessage } from "@hype/contracts/chat";
+import type { ChatMessage, ChatPresence } from "@hype/contracts/chat";
 
 import { shownImage } from "./images";
 
 /** Max length of a chat message (`CHAT_MESSAGE_MAX`, @hype/contracts). */
 export const CHAT_MAX = 500;
-/** Poll interval while the window is visible, the same as the website. */
+/** Poll interval while the stream is down, the same as the website. */
 export const POLL_MS = 3000;
 /** Poll interval while it is hidden or minimised. */
 export const HIDDEN_POLL_MS = 60_000;
@@ -18,8 +18,10 @@ const EMOTE_RE = /(?<emote>:[^:\s]*(?:::[^:\s]*)*:)/u;
 export type Part = { emote: string; text: string } | { text: string };
 
 /**
- * Splits a message into text and emote parts. Unknown tokens, and emotes whose
- * image the launcher may not load (lib/images.ts), stay text.
+ * Splits a message into text and emote parts. The API's emote map is keyed
+ * by the lowercased name without colons (`:Happy:` uses `happy`), as the
+ * website reads it. Unknown tokens, and emotes whose image the launcher may
+ * not load (lib/images.ts), stay text.
  */
 export function messageParts(
 	message: string,
@@ -30,7 +32,11 @@ export function messageParts(
 		if (!piece) {
 			continue;
 		}
-		const url = shownImage(emotes[piece]);
+		const name = piece.replaceAll(":", "").trim().toLowerCase();
+		const url =
+			piece.startsWith(":") && piece.endsWith(":") && name
+				? shownImage(emotes[name])
+				: null;
 		const last = parts.at(-1);
 		if (url) {
 			parts.push({ emote: url, text: piece });
@@ -73,6 +79,102 @@ export interface MessageGroup {
 	items: ChatMessage[];
 	/** The player's own messages sit on the right, everyone else's on the left. */
 	own: boolean;
+	/**
+	 * The row above is the same author from the same place, split off only by
+	 * a pause: the run keeps its one name line, so this group shows none.
+	 */
+	sameAuthorAbove?: boolean;
+}
+
+/** One line of the thread: a run of bubbles, a join/leave line or the unread marker. */
+export type ChatRow =
+	| { group: MessageGroup; kind: "group" }
+	| { item: ChatPresence; kind: "presence" }
+	| { kind: "marker" };
+
+const timeOf = (iso: string) => Date.parse(iso) || 0;
+
+/**
+ * The thread as the website shows it (message-groups.ts `groupEntries`):
+ * messages and join/leave lines in time order, bubbles grouped, and the
+ * "New messages" marker before message `markerBefore`.
+ */
+export function chatRows(
+	items: readonly ChatMessage[],
+	events: readonly ChatPresence[],
+	markerBefore: string | null
+): ChatRow[] {
+	type Entry =
+		| { at: number; item: ChatMessage; kind: "msg" }
+		| { at: number; item: ChatPresence; kind: "presence" };
+	const entries: Entry[] = [
+		...items.map((item) => ({
+			at: timeOf(item.createdAt),
+			item,
+			kind: "msg" as const,
+		})),
+		...events.map((item) => ({
+			at: timeOf(item.at),
+			item,
+			kind: "presence" as const,
+		})),
+	];
+	// Stable: messages keep their id order, a line at the same time goes after.
+	entries.sort((a, b) => a.at - b.at);
+	const rows: ChatRow[] = [];
+	for (const entry of entries) {
+		if (entry.kind === "presence") {
+			rows.push({ item: entry.item, kind: "presence" });
+			continue;
+		}
+		const { item } = entry;
+		if (item.id === markerBefore) {
+			rows.push({ kind: "marker" });
+		}
+		const last = rows.at(-1);
+		const prev = last?.kind === "group" ? last.group.items.at(-1) : undefined;
+		if (last?.kind === "group" && prev && continues(prev, item)) {
+			last.group.items.push(item);
+		} else {
+			rows.push({
+				group: {
+					author: item.author,
+					id: item.id,
+					items: [item],
+					own: item.mine,
+					sameAuthorAbove: Boolean(prev && samePlace(prev, item)),
+				},
+				kind: "group",
+			});
+		}
+	}
+	return rows;
+}
+
+/** Same author, written from the same place. */
+function samePlace(prev: ChatMessage, next: ChatMessage): boolean {
+	return (
+		prev.author.steamId === next.author.steamId &&
+		prev.serverName === next.serverName &&
+		prev.web === next.web
+	);
+}
+
+const INITIALS_SPLIT = /[\s\-–—|·:/]+/u;
+const ALNUM = /[\p{L}\p{N}]/u;
+const REGION = /^[A-Z]{2,3}$/u;
+
+/**
+ * A server's initials for its round avatar: a leading region code as written
+ * ("US - MvM x100" is US), otherwise the first letters of its first two words.
+ */
+export function channelInitials(name: string): string {
+	const words = name.split(INITIALS_SPLIT).filter((word) => ALNUM.test(word));
+	const [first = "", second = ""] = words;
+	if (REGION.test(first)) {
+		return first;
+	}
+	return `${first.charAt(0)}${second.charAt(0)}`.toUpperCase() || "?";
 }
 
 /** Where a bubble sits in its group (its corners follow). */
@@ -81,9 +183,7 @@ export type BubblePosition = "single" | "first" | "middle" | "last";
 /** Same author, written from the same place, close enough in time. */
 function continues(prev: ChatMessage, next: ChatMessage): boolean {
 	return (
-		prev.author.steamId === next.author.steamId &&
-		prev.serverName === next.serverName &&
-		prev.web === next.web &&
+		samePlace(prev, next) &&
 		Date.parse(next.createdAt) - Date.parse(prev.createdAt) <= GROUP_MS
 	);
 }
@@ -141,6 +241,31 @@ export function uuidV4(): string {
 	// Version digit 4 and the RFC 4122 variant digit (8, 9, a or b).
 	const variant = "89ab"[(random[8] ?? 0) % 4] ?? "8";
 	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** A channel with a newest message from someone else, newer than the player read. */
+export function isUnread(
+	channel: { last: { at: string; mine: boolean } | null },
+	readAt: string | undefined
+): boolean {
+	const { last } = channel;
+	if (!last || last.mine) {
+		return false;
+	}
+	return readAt === undefined || timeOf(last.at) > timeOf(readAt);
+}
+
+/** The channel list's search: name or map, any case. */
+export function matchesSearch(
+	channel: { map: string; name: string },
+	query: string
+): boolean {
+	const q = query.trim().toLowerCase();
+	return (
+		q === "" ||
+		channel.name.toLowerCase().includes(q) ||
+		channel.map.toLowerCase().includes(q)
+	);
 }
 
 /** The channel row's second line: newest message, else who is playing. */

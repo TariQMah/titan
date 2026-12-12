@@ -42,7 +42,7 @@ pub struct LiveStreamEnd {
 }
 
 impl LiveStreamEnd {
-    fn no_response() -> Self {
+    pub(crate) fn no_response() -> Self {
         Self {
             status: 0,
             retry_after: None,
@@ -120,17 +120,24 @@ fn is_event_stream(content_type: Option<&str>) -> bool {
     content_type.is_some_and(|value| value.trim_start().to_ascii_lowercase().starts_with("text/event-stream"))
 }
 
-/// Opens the stream and forwards it to `frames` until it ends or `token` is
-/// cancelled.
-async fn run(state: &AppState, token: &CancellationToken, last_event_id: Option<&str>, frames: &Channel<LiveFrame>) -> LiveStreamEnd {
+/// Opens the event stream at `path` (under `/api`) and forwards it to
+/// `frames` until it ends or `token` is cancelled. Also used by the chat
+/// stream (chat.rs).
+pub(crate) async fn run(
+    state: &AppState,
+    token: &CancellationToken,
+    path: &str,
+    last_event_id: Option<&str>,
+    frames: &Channel<LiveFrame>,
+) -> LiveStreamEnd {
     let response = tokio::select! {
         () = token.cancelled() => return LiveStreamEnd::no_response(),
-        response = api::open_event_stream(state, "/live", last_event_id) => response,
+        response = api::open_event_stream(state, path, last_event_id) => response,
     };
     let response = match response {
         Ok(response) => response,
         Err(e) => {
-            log::debug!("live stream: {e}");
+            log::debug!("event stream {path}: {e}");
             return LiveStreamEnd::no_response();
         }
     };
@@ -160,7 +167,7 @@ async fn run(state: &AppState, token: &CancellationToken, last_event_id: Option<
                 }
             }
             Some(Err(e)) => {
-                log::debug!("live stream dropped: {e}");
+                log::debug!("event stream {path} dropped: {e}");
                 return LiveStreamEnd::no_response();
             }
             None => break,
@@ -184,7 +191,7 @@ pub async fn live_stream(
     on_frame: Channel<LiveFrame>,
 ) -> AppResult<LiveStreamEnd> {
     let token = slot.replace(id);
-    Ok(run(&state, &token, last_event_id.as_deref(), &on_frame).await)
+    Ok(run(&state, &token, "/live", last_event_id.as_deref(), &on_frame).await)
 }
 
 /// Ends stream `id` (no-op when another stream replaced it).
@@ -194,7 +201,7 @@ pub fn live_close(slot: State<'_, LiveSlot>, id: u32) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex as StdMutex};
 
@@ -264,7 +271,7 @@ mod tests {
 
     /// One-connection HTTP server: answers with `head`, then writes `chunks`
     /// one by one. Returns the site origin and the request head it saw.
-    async fn serve(head: &'static str, chunks: Vec<&'static [u8]>) -> (String, Arc<StdMutex<String>>) {
+    pub(crate) async fn serve(head: &'static str, chunks: Vec<&'static [u8]>) -> (String, Arc<StdMutex<String>>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let origin = format!("http://127.0.0.1:{}", listener.local_addr().expect("addr").port());
         let seen = Arc::new(StdMutex::new(String::new()));
@@ -285,7 +292,7 @@ mod tests {
         (origin, seen)
     }
 
-    fn state_for(origin: &str) -> AppState {
+    pub(crate) fn state_for(origin: &str) -> AppState {
         let settings = Settings {
             site_url: origin.to_owned(),
             ..Settings::default()
@@ -293,9 +300,9 @@ mod tests {
         AppState::new(settings, PathBuf::from("settings.json")).expect("state")
     }
 
-    type Frames = Arc<StdMutex<Vec<serde_json::Value>>>;
+    pub(crate) type Frames = Arc<StdMutex<Vec<serde_json::Value>>>;
 
-    fn recording_channel() -> (Channel<LiveFrame>, Frames) {
+    pub(crate) fn recording_channel() -> (Channel<LiveFrame>, Frames) {
         let frames: Frames = Arc::new(StdMutex::new(Vec::new()));
         let sink = Arc::clone(&frames);
         let channel = Channel::new(move |body: InvokeResponseBody| {
@@ -316,7 +323,7 @@ mod tests {
         .await;
         let state = state_for(&origin);
         let (channel, frames) = recording_channel();
-        let end = run(&state, &CancellationToken::new(), Some("41"), &channel).await;
+        let end = run(&state, &CancellationToken::new(), "/live", Some("41"), &channel).await;
         assert_eq!(
             end,
             LiveStreamEnd {
@@ -343,7 +350,7 @@ mod tests {
         .await;
         let state = state_for(&origin);
         let (channel, frames) = recording_channel();
-        let end = run(&state, &CancellationToken::new(), None, &channel).await;
+        let end = run(&state, &CancellationToken::new(), "/live", None, &channel).await;
         assert_eq!(
             end,
             LiveStreamEnd {
@@ -365,7 +372,7 @@ mod tests {
         let (channel, _) = recording_channel();
         let token = CancellationToken::new();
         token.cancel();
-        let end = run(&state, &token, None, &channel).await;
+        let end = run(&state, &token, "/live", None, &channel).await;
         assert_eq!(end, LiveStreamEnd::no_response());
     }
 }

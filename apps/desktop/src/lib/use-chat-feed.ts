@@ -1,11 +1,19 @@
-// One open chat channel: the first read, polling for new lines (every 3 s
-// while the window is visible, every minute while it is hidden) and paging
-// back through history. Mount it keyed by the channel id.
-import type { ChatMessage } from "@hype/contracts/chat";
+// One open chat channel, the way the website's use-channel-feed.ts runs it:
+// the first read, then the live stream (chat-stream.ts) for new messages,
+// deletions and joins/leaves; polling (every 3 s, every minute while hidden)
+// only while the stream is down; paging back through history. Mount it
+// keyed by the channel id.
+import type {
+	ChatAuthor,
+	ChatMessage,
+	ChatPresence,
+} from "@hype/contracts/chat";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { HIDDEN_POLL_MS, laterId, POLL_MS, unseen } from "./chat";
+import type { StreamStatus } from "./chat-stream";
+import { listenToChannel } from "./chat-transport";
 import { call } from "./tauri";
 
 interface Cursor {
@@ -14,14 +22,28 @@ interface Cursor {
 	eventsAfter: string | null;
 }
 
+/** The player is not looking: new lines get the "New messages" marker. */
+const away = () =>
+	typeof document !== "undefined" && (document.hidden || !document.hasFocus());
+
+const byId = (a: ChatMessage, b: ChatMessage) => (a.id < b.id ? -1 : 1);
+
 export function useChatFeed(channel: string) {
 	const [items, setItems] = useState<ChatMessage[]>([]);
+	const [events, setEvents] = useState<ChatPresence[]>([]);
+	const [players, setPlayers] = useState<ChatAuthor[]>([]);
 	const [emotes, setEmotes] = useState<Record<string, string>>({});
 	const [hasMore, setHasMore] = useState(false);
 	const [loadingOlder, setLoadingOlder] = useState(false);
 	const [olderError, setOlderError] = useState<unknown>(null);
 	const [ready, setReady] = useState(false);
+	const [status, setStatus] = useState<StreamStatus>("connecting");
+	/** Stream cursor of the first read (a later refetch does not restart the stream). */
+	const [live, setLive] = useState<string | null>(null);
+	/** Id of the first message that arrived while the player was away. */
+	const [markerBefore, setMarkerBefore] = useState<string | null>(null);
 	const seen = useRef(new Set<string>());
+	const seenEvents = useRef(new Set<string>());
 	const cursor = useRef<Cursor>({
 		after: null,
 		before: null,
@@ -50,11 +72,56 @@ export function useChatFeed(channel: string) {
 		setItems(openData.items);
 		setEmotes(openData.emotes);
 		setHasMore(openData.hasMore);
+		setPlayers(openData.players);
+		setLive(openData.cursor.live ?? null);
 		setReady(true);
 	}, [openData, ready]);
 
+	/** New lines from the stream or a poll, each shown once, in id order. */
+	const addFresh = useCallback(
+		(list: ChatMessage[], newEmotes: Record<string, string>) => {
+			const fresh = unseen(list, seen.current);
+			if (fresh.length === 0) {
+				return;
+			}
+			for (const item of fresh) {
+				cursor.current.after = laterId(cursor.current.after, item.id);
+			}
+			setEmotes((prev) => ({ ...prev, ...newEmotes }));
+			setItems((prev) => [...prev, ...fresh].sort(byId));
+			const theirs = fresh.find((m) => !m.mine);
+			if (theirs && away()) {
+				setMarkerBefore((prev) => prev ?? theirs.id);
+			}
+		},
+		[]
+	);
+
+	const addEvents = useCallback((list: ChatPresence[]) => {
+		const fresh = list.filter((e) => !seenEvents.current.has(e.id));
+		if (fresh.length === 0) {
+			return;
+		}
+		for (const ev of fresh) {
+			seenEvents.current.add(ev.id);
+		}
+		setEvents((prev) => [...prev, ...fresh]);
+		setPlayers((prev) => {
+			let next = prev;
+			for (const { author, kind } of fresh) {
+				const present = next.some((p) => p.steamId === author.steamId);
+				if (kind === "join" && !present) {
+					next = [...next, author];
+				} else if (kind === "leave" && present) {
+					next = next.filter((p) => p.steamId !== author.steamId);
+				}
+			}
+			return next;
+		});
+	}, []);
+
 	const poll = useQuery({
-		enabled: ready,
+		enabled: ready && status === "fallback",
 		gcTime: 0,
 		queryFn: () =>
 			call("chat_messages", {
@@ -77,15 +144,37 @@ export function useChatFeed(channel: string) {
 		cursor.current.after = laterId(cursor.current.after, pollData.cursor.after);
 		cursor.current.eventsAfter =
 			pollData.cursor.eventsAfter ?? cursor.current.eventsAfter;
-		const fresh = unseen(pollData.items, seen.current);
-		if (fresh.length > 0) {
-			setEmotes((prev) => ({ ...prev, ...pollData.emotes }));
-			// Ids sort by time: a line sent just before our own goes above it.
-			setItems((prev) =>
-				[...prev, ...fresh].sort((a, b) => (a.id < b.id ? -1 : 1))
-			);
+		addFresh(pollData.items, pollData.emotes);
+		addEvents(pollData.events);
+	}, [pollData, addFresh, addEvents]);
+
+	const refetchPoll = poll.refetch;
+	useEffect(() => {
+		if (!ready) {
+			return;
 		}
-	}, [pollData]);
+		return listenToChannel(channel, live, {
+			onDelete: ({ id }) => setItems((prev) => prev.filter((m) => m.id !== id)),
+			onMessage: ({ emotes: newEmotes, item }) => addFresh([item], newEmotes),
+			onPresence: ({ item }) => addEvents([item]),
+			// Missed events: one read of what came after the cursor.
+			onResync: () => {
+				call("chat_messages", {
+					after: cursor.current.after,
+					channel,
+					eventsAfter: cursor.current.eventsAfter,
+				})
+					.then((data) => {
+						cursor.current.eventsAfter =
+							data.cursor.eventsAfter ?? cursor.current.eventsAfter;
+						addFresh(data.items, data.emotes);
+						addEvents(data.events);
+					})
+					.catch(() => refetchPoll());
+			},
+			onStatus: setStatus,
+		});
+	}, [channel, live, ready, addFresh, addEvents, refetchPoll]);
 
 	const loadOlder = useCallback(async () => {
 		const { before } = cursor.current;
@@ -111,29 +200,37 @@ export function useChatFeed(channel: string) {
 	/**
 	 * Adds the player's own message (from the send response) once. The poll
 	 * cursor stays put: lines others sent just before it still arrive, and
-	 * the next poll skips this one as seen.
+	 * the stream or the next poll skips this one as seen.
 	 */
 	const appendOwn = useCallback(
 		(item: ChatMessage, newEmotes: Record<string, string>) => {
 			setEmotes((prev) => ({ ...prev, ...newEmotes }));
 			if (!seen.current.has(item.id)) {
 				seen.current.add(item.id);
-				setItems((prev) => [...prev, item]);
+				setItems((prev) => [...prev, item].sort(byId));
 			}
 		},
 		[]
 	);
 
+	const clearMarker = useCallback(() => setMarkerBefore(null), []);
+
 	return {
 		appendOwn,
+		clearMarker,
 		emotes,
+		events,
 		hasMore,
 		items,
 		loadingOlder,
 		loadOlder,
+		markerBefore,
 		olderError,
 		open,
-		pollFailed: poll.isError,
+		players,
+		/** The stream is down and polling fails too. */
+		reconnecting: status === "fallback" && poll.isError,
 		ready,
+		status,
 	};
 }

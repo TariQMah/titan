@@ -1,11 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import type { ChatMessage } from "@hype/contracts/chat";
+import type { ChatMessage, ChatPresence } from "@hype/contracts/chat";
 
 import {
 	bubblePosition,
+	channelInitials,
 	channelPreview,
+	chatRows,
 	groupMessages,
+	isUnread,
 	laterId,
+	matchesSearch,
 	messageParts,
 	originText,
 	unseen,
@@ -35,13 +39,21 @@ const msg = (
 describe("chat helpers", () => {
 	test("emote tokens become images, unknown tokens stay text", () => {
 		expect(
-			messageParts("hi :happy: and :nope: ok", { ":happy:": HAPPY })
+			// The API keys emotes by lower-case name, without the colons.
+			messageParts("hi :happy: and :nope: ok", { happy: HAPPY })
 		).toEqual([
 			{ text: "hi " },
 			{ emote: HAPPY, text: ":happy:" },
 			{ text: " and :nope: ok" },
 		]);
 		expect(messageParts("12:30 today", {})).toEqual([{ text: "12:30 today" }]);
+		expect(messageParts(":HAPPY:", { happy: HAPPY })).toEqual([
+			{ emote: HAPPY, text: ":HAPPY:" },
+		]);
+		// A bare word is never an emote, even when its name is one.
+		expect(messageParts("happy", { happy: HAPPY })).toEqual([
+			{ text: "happy" },
+		]);
 	});
 
 	test("cursors keep the newest id", () => {
@@ -115,5 +127,84 @@ describe("chat helpers", () => {
 				last: { author: "Scout", message: "gg", mine: true },
 			})
 		).toBe("You: gg");
+	});
+
+	test("rows merge joins and leaves by time and place the unread marker", () => {
+		const a = msg("a", "1", "2026-12-12T10:00:00Z");
+		const b = msg("b", "1", "2026-12-12T10:01:00Z");
+		const c = msg("c", "1", "2026-12-12T10:03:00Z");
+		const join = {
+			at: "2026-12-12T10:02:00Z",
+			author: { name: "kiwi", steamId: "2" },
+			id: "p1",
+			kind: "join",
+			serverName: "DE - MvM x1000",
+		} as ChatPresence;
+		const rows = chatRows([a, b, c], [join], "c");
+		expect(rows.map((r) => r.kind)).toEqual([
+			"group",
+			"presence",
+			"marker",
+			"group",
+		]);
+		const [first] = rows;
+		expect(
+			first?.kind === "group" && first.group.items.map((m) => m.id)
+		).toEqual(["a", "b"]);
+		expect(chatRows([], [], null)).toEqual([]);
+	});
+
+	test("one name line per run: a pause splits the bubbles, not the name", () => {
+		const rows = chatRows(
+			[
+				msg("a", "1", "2026-12-12T10:00:00Z"),
+				msg("b", "1", "2026-12-12T10:20:00Z"),
+				msg("c", "1", "2026-12-12T10:21:00Z", { serverName: "DE - MvM x1000" }),
+				msg("d", "2", "2026-12-12T10:22:00Z"),
+				msg("e", "2", "2026-12-12T10:40:00Z"),
+			],
+			[],
+			"e"
+		);
+		const label = (row: (typeof rows)[number]) => {
+			if (row.kind !== "group") {
+				return row.kind;
+			}
+			return `${row.group.id}:${row.group.sameAuthorAbove ? "same" : "named"}`;
+		};
+		expect(rows.map(label)).toEqual([
+			"a:named",
+			"b:same",
+			"c:named",
+			"d:named",
+			"marker",
+			"e:named",
+		]);
+	});
+
+	test("server initials: a region code, else the first two words", () => {
+		expect(channelInitials("US - MvM x100")).toBe("US");
+		expect(channelInitials("DE - MvM x1000")).toBe("DE");
+		expect(channelInitials("SG - MvM x10")).toBe("SG");
+		expect(channelInitials("titan jump academy")).toBe("TJ");
+		expect(channelInitials("Payload")).toBe("P");
+		expect(channelInitials(" - ")).toBe("?");
+	});
+
+	test("a channel is unread when someone else wrote after the read mark", () => {
+		const last = { at: "2026-12-12T10:05:00Z", mine: false };
+		expect(isUnread({ last }, undefined)).toBe(true);
+		expect(isUnread({ last }, "2026-12-12T10:04:00Z")).toBe(true);
+		expect(isUnread({ last }, "2026-12-12T10:05:00Z")).toBe(false);
+		expect(isUnread({ last: { ...last, mine: true } }, undefined)).toBe(false);
+		expect(isUnread({ last: null }, undefined)).toBe(false);
+	});
+
+	test("search matches the name or the map, any case", () => {
+		const channel = { map: "mvm_coaltown", name: "US - MvM x100" };
+		expect(matchesSearch(channel, "")).toBe(true);
+		expect(matchesSearch(channel, " us ")).toBe(true);
+		expect(matchesSearch(channel, "COALTOWN")).toBe(true);
+		expect(matchesSearch(channel, "2fort")).toBe(false);
 	});
 });

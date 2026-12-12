@@ -1,15 +1,26 @@
-//! Titan chat from the launcher: channel list, open a channel, poll new
-//! messages / page back, send. Same endpoints as the website (`/api/chat/*`),
-//! so the answers are handed to the UI as they come (typed in
-//! `src/lib/types.ts`), only size-limited.
+//! Titan chat from the launcher: channel list, open a channel, the live
+//! stream of a channel, poll new messages / page back, send. Same endpoints
+//! as the website (`/api/chat/*`), so the answers are handed to the UI as
+//! they come (typed in `src/lib/types.ts`), only size-limited.
+//!
+//! The live stream (`GET /api/chat/stream`, Server-Sent Events) is proxied
+//! like `/api/live` (live.rs): the webview's CSP allows only IPC and the
+//! session cookie stays here. The webview parses the events, counts failed
+//! connects and falls back to polling `chat_messages`, as the website does.
 
 use serde_json::{json, Value};
+use tauri::ipc::Channel;
 use tauri::State;
 
 use crate::api;
 use crate::auth::has_session_for_site;
 use crate::error::{AppError, AppResult};
+use crate::live::{self, LiveFrame, LiveSlot, LiveStreamEnd};
 use crate::state::AppState;
+
+/// The open chat stream (one channel at a time), apart from `/api/live`'s.
+#[derive(Default)]
+pub struct ChatStreamSlot(pub LiveSlot);
 
 /// Longest message the API keeps (`CHAT_MESSAGE_MAX`); it accepts twice that
 /// before normalising and cutting.
@@ -77,6 +88,26 @@ pub fn messages_query(channel: &str, after: Option<&str>, before: Option<&str>, 
     Ok(query.finish())
 }
 
+/// A stream cursor the API sent back (`cursor.live`, or an SSE `id:`): the
+/// hub's `<epoch>.<sequence>` form, at most 64 characters (`streamQuerySchema`).
+pub fn is_stream_cursor(cursor: &str) -> bool {
+    (1..=64).contains(&cursor.len()) && cursor.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+}
+
+/// Path of `GET /api/chat/stream` for `channel`, continuing after `live`.
+pub fn stream_path(channel: &str, live: Option<&str>) -> AppResult<String> {
+    check_channel(channel)?;
+    let mut query = url::form_urlencoded::Serializer::new(String::new());
+    query.append_pair("channel", channel);
+    if let Some(cursor) = live {
+        if !is_stream_cursor(cursor) {
+            return Err(AppError::invalid("invalid stream cursor"));
+        }
+        query.append_pair("live", cursor);
+    }
+    Ok(format!("/chat/stream?{}", query.finish()))
+}
+
 /// The message as sent: trimmed, at most twice [`CHAT_MESSAGE_MAX`] characters
 /// (the API normalises and cuts it to [`CHAT_MESSAGE_MAX`]).
 pub fn clean_message(message: &str) -> AppResult<String> {
@@ -135,9 +166,80 @@ pub async fn chat_send(state: State<'_, AppState>, channel: String, message: Str
     api::send_json(&state, reqwest::Method::POST, "/chat/messages", Some(&body), &key).await
 }
 
+/// Streams `GET /api/chat/stream` of `channel` to the webview as stream `id`;
+/// resolves when it ends (dropped, closed by the server, or ended by
+/// `chat_stream_close` or the next `chat_stream`). `live` is the channel's
+/// first-load cursor, `last_event_id` the last event seen (resume).
+#[tauri::command]
+pub async fn chat_stream(
+    state: State<'_, AppState>,
+    slot: State<'_, ChatStreamSlot>,
+    id: u32,
+    channel: String,
+    live: Option<String>,
+    last_event_id: Option<String>,
+    on_frame: Channel<LiveFrame>,
+) -> AppResult<LiveStreamEnd> {
+    let path = stream_path(&channel, live.as_deref())?;
+    let resume = last_event_id.filter(|cursor| is_stream_cursor(cursor));
+    let token = slot.0.replace(id);
+    if !has_session_for_site(&state).await {
+        // The API would answer 401; the webview treats it as a failed connect.
+        return Ok(LiveStreamEnd {
+            status: 401,
+            retry_after: None,
+        });
+    }
+    Ok(live::run(&state, &token, &path, resume.as_deref(), &on_frame).await)
+}
+
+/// Ends chat stream `id` (no-op when another stream replaced it).
+#[tauri::command]
+pub fn chat_stream_close(slot: State<'_, ChatStreamSlot>, id: u32) {
+    slot.0.close(id);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::live::tests::{recording_channel, serve, state_for};
+    use tokio_util::sync::CancellationToken;
+
+    #[test]
+    fn stream_paths_are_encoded_and_checked() {
+        assert_eq!(stream_path("global", None).unwrap(), "/chat/stream?channel=global");
+        assert_eq!(
+            stream_path("1.2.3.4:27015", Some("29bf2616.0")).unwrap(),
+            "/chat/stream?channel=1.2.3.4%3A27015&live=29bf2616.0"
+        );
+        assert!(stream_path("global", Some("x&channel=1")).is_err());
+        assert!(stream_path("global", Some(&"1".repeat(65))).is_err());
+        assert!(stream_path("nope", None).is_err());
+        assert!(is_stream_cursor("29bf2616.41"));
+        assert!(!is_stream_cursor(""));
+        assert!(!is_stream_cursor("a\nb"));
+    }
+
+    #[tokio::test]
+    async fn the_chat_stream_is_forwarded_with_its_channel_and_cursor() {
+        let (origin, seen) = serve(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n",
+            vec![b"event: ready\ndata: {\"live\":\"a.1\",\"resumed\":true}\n\n"],
+        )
+        .await;
+        let state = state_for(&origin);
+        let (channel, frames) = recording_channel();
+        let path = stream_path("global", Some("a.0")).unwrap();
+        let end = live::run(&state, &CancellationToken::new(), &path, Some("a.1"), &channel).await;
+        assert_eq!(end.status, 200);
+        let frames = frames.lock().expect("lock").clone();
+        assert_eq!(frames[0], serde_json::json!({ "kind": "open" }));
+        let text: String = frames[1..].iter().filter_map(|f| f["text"].as_str()).collect();
+        assert!(text.starts_with("event: ready\n"), "{text}");
+        let request = seen.lock().expect("lock").clone();
+        assert!(request.starts_with("get /api/chat/stream?channel=global&live=a.0 "), "{request}");
+        assert!(request.contains("last-event-id: a.1"), "{request}");
+    }
 
     #[test]
     fn channels_match_the_api() {

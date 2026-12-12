@@ -38,8 +38,8 @@ describe("launcher images", () => {
 
 	test("an emote hosted elsewhere stays text", () => {
 		const emotes = {
-			":gg:": "https://media.titan.tf/emotes/gg.webp",
-			":spy:": "https://evil.example/spy.gif",
+			gg: "https://media.titan.tf/emotes/gg.webp",
+			spy: "https://evil.example/spy.gif",
 		};
 		expect(messageParts("gg :gg: :spy:", emotes)).toEqual([
 			{ text: "gg " },

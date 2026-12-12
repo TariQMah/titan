@@ -62,6 +62,8 @@
     "allow-chat-open",
     "allow-chat-messages",
     "allow-chat-send",
+    "allow-chat-stream",
+    "allow-chat-stream-close",
     "allow-window-chrome",
     "allow-set-window-chrome",
     "allow-update-status",

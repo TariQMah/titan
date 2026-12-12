@@ -67,6 +67,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let site = settings.site_origin();
     app.manage(AppState::new(settings, settings_path)?);
     app.manage(live::LiveSlot::default());
+    app.manage(chat::ChatStreamSlot::default());
     app.manage(updater::UpdaterSlot::default());
 
     tray::init(app.handle(), &favorites)?;
@@ -190,6 +191,8 @@ pub fn run() {
             chat::chat_open,
             chat::chat_messages,
             chat::chat_send,
+            chat::chat_stream,
+            chat::chat_stream_close,
             window_chrome::window_chrome,
             window_chrome::set_window_chrome,
             updater::update_status,

@@ -1,6 +1,7 @@
 // Browser mock of the signed-in features (src-tauri/src/{account,chat,
 // window_chrome}.rs), split out of mock.ts. Scenarios: `notifications-error`,
-// `chat-error`, `caption-custom` (the UI draws the window caption).
+// `chat-error`, `chat-offline`, `chat-send-fails`, `chat-empty`,
+// `caption-custom` (the UI draws the window caption).
 import type { ChatAuthor, ChatMessage } from "@hype/contracts/chat";
 import type { SessionItem } from "@hype/contracts/core";
 
@@ -38,7 +39,8 @@ const oid = (n: number) => `6ade8b36${n.toString(16).padStart(16, "0")}`;
 const EMOTE_SVG = `data:image/svg+xml,${encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#e7b53b"/><circle cx="5.5" cy="6.5" r="1" fill="#1c1a17"/><circle cx="10.5" cy="6.5" r="1" fill="#1c1a17"/><path d="M4.5 9.5q3.5 3.5 7 0" stroke="#1c1a17" fill="none"/></svg>'
 )}`;
-const EMOTES = { ":happy:": EMOTE_SVG };
+// Keyed like the API: the emote's name in lower case, without the colons.
+const EMOTES = { happy: EMOTE_SVG };
 
 const author = (
 	name: string,
@@ -57,15 +59,17 @@ const author = (
 	...extra,
 });
 
-const ME = author("Heavy Weapons Guy", "76561198000000000", 42, {
+// Shaped like the real feed (hype.titan.tf/api/chat, 12 Dec): game-origin
+// lines from MvM servers, each with its server and map. Dev and e2e only.
+const ME = author("mockplayer", "76561198000000000", 42, {
 	badge: "plus",
 });
-const SCOUT = author("Scout", "76561198000000001", 17);
-const MEDIC = author("Medic", "76561198000000002", 63, {
+const KIWI = author("kiwi.mock", "76561198000000001", 17);
+const RIVET = author("rivet.mock", "76561198000000002", 63, {
 	badge: "mod",
 	nameColor: "3f9fd8",
 });
-const PYRO = author("Pyro", "76561198000000003", 8);
+const BOLT = author("bolt.mock", "76561198000000003", 8);
 
 const US1 = "74.91.123.229:27015";
 /** Empty server: listed but not joinable. */
@@ -80,37 +84,43 @@ interface Channel {
 }
 
 const CHANNELS: Channel[] = [
-	{ id: "global", map: "", name: "Global", players: 49, slots: 140 },
+	{ id: "global", map: "", name: "Global", players: 9, slots: 38 },
 	{
 		id: US1,
 		map: "mvm_coaltown",
-		name: "Titan US #1 — MvM",
+		name: "US - MvM x100",
 		players: 6,
 		slots: 6,
 	},
 	{
 		id: "116.203.180.109:27015",
-		map: "ctf_2fort",
-		name: "Titan EU #2 — Chill Zone",
-		players: 21,
+		map: "mvm_grand_canyon",
+		name: "DE - MvM x1000",
+		players: 3,
 		slots: 32,
 	},
 	{
 		id: OFFLINE,
-		map: "koth_harvest_final",
-		name: "Titan Asia #1",
+		map: "mvm_mannworks",
+		name: "SG - MvM x10",
 		players: 0,
-		slots: 24,
+		slots: 6,
 	},
 ];
 
-const LINES: [ChatAuthor, string][] = [
-	[SCOUT, "anyone up for mvm tonight?"],
-	[MEDIC, "Coal Town at 9, need two more :happy:"],
-	[PYRO, "mmmph"],
-	[SCOUT, "count me in"],
-	[MEDIC, "Remember to grab the new maps pack first"],
-	[ME, "on my way, launching now"],
+const playersIn = (channel: string) =>
+	channel === "global" ? [RIVET, KIWI, BOLT] : [RIVET, KIWI];
+
+const DE = "DE - MvM x1000";
+const US = "US - MvM x100";
+
+const LINES: [ChatAuthor, string, string][] = [
+	[KIWI, "anyone want to run grand canyon?", DE],
+	[RIVET, "need two more for wave 6 :happy:", DE],
+	[BOLT, "gg", DE],
+	[KIWI, "joining", US],
+	[RIVET, "upgrade crit resist before the tank", US],
+	[ME, "on my way, launching now", ""],
 ];
 
 export function createAccountMock(
@@ -124,42 +134,52 @@ export function createAccountMock(
 ) {
 	let nextId = 1;
 	const messages = new Map<string, ChatMessage[]>();
+	/** A line as the API returns it; `from` is the server it was typed on ("" is the website). */
 	const message = (
 		channel: string,
 		who: ChatAuthor,
 		text: string,
-		at: number
+		at: number,
+		from = CHANNELS.find((c) => c.id === channel && c.id !== "global")?.name ??
+			""
 	) => {
 		nextId += 1;
-		const name = CHANNELS.find((c) => c.id === channel)?.name ?? "";
+		const server = CHANNELS.find((c) => c.name === from);
 		return {
 			author: who,
 			channel,
 			createdAt: ago(at),
 			id: oid(nextId - 1),
-			map: "",
+			map: server?.map ?? "",
 			message: text,
 			mine: who.steamId === ME.steamId,
-			serverName: channel === "global" ? "" : name,
-			web: who.steamId === ME.steamId,
+			serverName: from,
+			web: from === "",
 		} satisfies ChatMessage;
 	};
-	// Older global history first, so "Load older" has something to page to.
+	// Older global history first, so "Older messages" has something to page to.
 	const history = Array.from({ length: 12 }, (_, i) =>
 		message(
 			"global",
-			i % 2 ? MEDIC : SCOUT,
-			`gg on round ${i + 1}`,
-			(200 - i) * MINUTE
+			i % 2 ? RIVET : KIWI,
+			`wave ${i + 1} done`,
+			(200 - i) * MINUTE,
+			DE
 		)
 	);
 	messages.set("global", [
 		...history,
-		...LINES.map(([who, text], i) =>
-			message("global", who, text, (LINES.length - i) * 3 * MINUTE)
+		...LINES.map(([who, text, from], i) =>
+			message("global", who, text, (LINES.length - i) * 3 * MINUTE, from)
 		),
 	]);
-	messages.set(US1, [message(US1, MEDIC, "wave 4 tank incoming", 9 * MINUTE)]);
+	messages.set(US1, [message(US1, RIVET, "wave 4 tank incoming", 9 * MINUTE)]);
+	// `chat-empty`: what the API gives a quiet day, Global alone with no lines.
+	const empty = scenarios.has("chat-empty");
+	if (empty) {
+		messages.clear();
+	}
+	const listed = empty ? CHANNELS.slice(0, 1) : CHANNELS;
 	const pending = new Map<string, ChatMessage[]>();
 	const PAGE = 14;
 	let sendFailed = false;
@@ -179,7 +199,7 @@ export function createAccountMock(
 			createdAt: ago(120 * MINUTE),
 			href: "/forum",
 			id: oid(902),
-			message: "Scout liked your post.",
+			message: "kiwi.mock liked your post.",
 			read: false,
 			title: "New like",
 		},
@@ -218,7 +238,7 @@ export function createAccountMock(
 		}
 	};
 	const channelOf = (id: string) => {
-		const channel = CHANNELS.find((c) => c.id === id);
+		const channel = listed.find((c) => c.id === id);
 		if (!channel) {
 			throw fail("INVALID", "invalid input: unknown chat channel");
 		}
@@ -243,7 +263,7 @@ export function createAccountMock(
 				);
 			}
 			return {
-				channels: CHANNELS.map((c) => {
+				channels: listed.map((c) => {
 					const last = messages.get(c.id)?.at(-1);
 					return {
 						connecting: 0,
@@ -268,7 +288,7 @@ export function createAccountMock(
 					};
 				}),
 				emotes: EMOTES,
-				global: { players: 49, slots: 140 },
+				global: empty ? { players: 0, slots: 0 } : { players: 9, slots: 38 },
 			};
 		},
 		chat_messages: ({ after, before, channel }) => {
@@ -329,7 +349,7 @@ export function createAccountMock(
 				emotes: EMOTES,
 				hasMore: all.length > items.length,
 				items,
-				players: channel === "global" ? [MEDIC, SCOUT, PYRO] : [MEDIC, SCOUT],
+				players: empty ? [] : playersIn(channel),
 			};
 		},
 		chat_send: ({ channel, message: text }) => {
@@ -347,12 +367,12 @@ export function createAccountMock(
 					"network error: error sending request for url (https://hype.titan.tf/api/chat/messages)"
 				);
 			}
-			const item = message(channel, ME, clean, 0);
+			const item = message(channel, ME, clean, 0, "");
 			messages.set(channel, [...(messages.get(channel) ?? []), item]);
 			// Someone answers, picked up by the next poll.
 			setTimeout(() => {
 				const list = pending.get(channel) ?? [];
-				list.push(message(channel, SCOUT, "nice, see you there", 0));
+				list.push(message(channel, KIWI, "nice, see you there", 0));
 				pending.set(channel, list);
 			}, 1500);
 			return { emotes: EMOTES, item };
