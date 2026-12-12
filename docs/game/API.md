@@ -154,7 +154,7 @@ Payload:
           },
           "key": {
             "type": "string",
-            "pattern": "^[a-z]+(:[A-Za-z0-9_-]{1,64}){0,3}$"
+            "pattern": "^[a-z]+(?::[A-Za-z0-9_-]{1,64}){0,3}$"
           }
         },
         "required": [
