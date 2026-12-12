@@ -125,9 +125,7 @@ textarea,
  * sits on it as an inset panel, so the caption strip reads as part of the app.
  */
 .ln-main {
-	border-top: 1px solid var(--border);
-	border-left: 1px solid var(--border);
-	border-top-left-radius: 0.875rem;
+	border-radius: 1rem;
 }
 
 /* Windows-style caption buttons (components/title-bar.tsx). */
@@ -140,12 +138,9 @@ textarea,
 	transition: background-color 120ms linear;
 }
 .ln-caption-btn:hover {
-	background: color-mix(in oklab, var(--foreground) 9%, transparent);
+	background: var(--sidebar-accent);
 }
 .ln-caption-btn:active {
-	background: color-mix(in oklab, var(--foreground) 6%, transparent);
-}
-.ln-caption-btn:active svg {
 	opacity: 0.8;
 }
 .ln-caption-btn:focus-visible {
@@ -154,11 +149,7 @@ textarea,
 }
 .ln-caption-close:hover {
 	color: #fff;
-	background: #c42b1c;
-}
-.ln-caption-close:active {
-	color: #fff;
-	background: color-mix(in srgb, #c42b1c 90%, transparent);
+	background: #e81123;
 }
 /* An inactive window dims its glyphs until they are hovered. */
 [data-window-focused="false"] .ln-caption-btn:not(:hover) svg {

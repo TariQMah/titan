@@ -83,10 +83,7 @@ export function AccountPage() {
 					title="Account"
 				/>
 				<PageBody className="flex items-center justify-center">
-					<SignInPrompt
-						text="Opens titan.tf in your browser. Your session is stored in the system keychain, never in plain files."
-						title="Sign in with Steam"
-					/>
+					<SignInPrompt />
 				</PageBody>
 			</>
 		);

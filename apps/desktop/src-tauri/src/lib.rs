@@ -177,6 +177,7 @@ pub fn run() {
             launcher::launch_tf2,
             launcher::toggle_favorite,
             auth::start_sign_in,
+            auth::cancel_sign_in,
             auth::get_account,
             account::get_notifications,
             auth::sign_out,

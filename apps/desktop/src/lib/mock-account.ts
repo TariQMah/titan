@@ -7,6 +7,7 @@ import type { SessionItem } from "@hype/contracts/core";
 import type { Account, Commands, NotificationItem } from "./types";
 
 type Names =
+	| "cancel_sign_in"
 	| "chat_channels"
 	| "chat_messages"
 	| "chat_open"
@@ -18,6 +19,8 @@ type Names =
 	| "revoke_other_sessions"
 	| "revoke_session"
 	| "set_window_chrome"
+	| "sign_out"
+	| "start_sign_in"
 	| "window_chrome";
 
 type AccountCommands = {
@@ -113,7 +116,11 @@ const LINES: [ChatAuthor, string][] = [
 export function createAccountMock(
 	scenarios: ReadonlySet<string>,
 	fail: (code: string, message: string) => Error,
-	session: { account: () => Account | null; signOut: () => void }
+	session: {
+		account: () => Account | null;
+		signIn: () => void;
+		signOut: () => void;
+	}
 ) {
 	let nextId = 1;
 	const messages = new Map<string, ChatMessage[]>();
@@ -225,6 +232,7 @@ export function createAccountMock(
 	syncUnread();
 
 	const commands: AccountCommands = {
+		cancel_sign_in: () => null,
 		chat_channels: () => {
 			requireSession();
 			if (scenarios.has("chat-error")) {
@@ -383,6 +391,16 @@ export function createAccountMock(
 			return { current: target.current };
 		},
 		set_window_chrome: () => null,
+		sign_out: () => {
+			session.signOut();
+			return null;
+		},
+		start_sign_in: () => {
+			if (!scenarios.has("sign-in-waits")) {
+				setTimeout(session.signIn, 800);
+			}
+			return null;
+		},
 		window_chrome: () =>
 			scenarios.has("caption-custom") ? "custom" : "native",
 	};

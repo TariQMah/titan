@@ -237,10 +237,7 @@ export function ChatPage() {
 	} else if (!me) {
 		content = (
 			<div className="flex h-full items-center justify-center">
-				<SignInPrompt
-					text="Chat with players in game and on titan.tf. Opens titan.tf in your browser to sign in."
-					title="Sign in to chat"
-				/>
+				<SignInPrompt />
 			</div>
 		);
 	} else if (channels.isError && !channels.data) {

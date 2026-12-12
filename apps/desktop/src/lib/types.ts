@@ -275,6 +275,7 @@ export interface Commands {
 		result: BackupInfo;
 	};
 	cancel_content_operation: { args: { key: string }; result: boolean };
+	cancel_sign_in: { args: undefined; result: null };
 	chat_channels: { args: undefined; result: ChannelList };
 	chat_messages: {
 		args: {

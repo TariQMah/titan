@@ -272,8 +272,33 @@ test.describe("account", () => {
 	test("signed out: sign-in prompt", async ({ page }) => {
 		await open(page, "account", ["no-auto-update"]);
 		await expect(
-			page.getByRole("button", { name: "Sign in through Steam" })
+			page.getByRole("button", { name: "Sign in with titan" })
 		).toBeVisible();
+	});
+
+	test("sign-in waits for the browser and can be cancelled", async ({
+		page,
+	}) => {
+		await open(page, "account", ["no-auto-update", "sign-in-waits"]);
+		await page.getByRole("button", { name: "Sign in with titan" }).click();
+		await expect(
+			page.getByRole("heading", { name: "Finish in your browser" })
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Open browser again" })
+		).toBeEnabled();
+		await page.getByRole("button", { name: "Cancel" }).click();
+		await expect(
+			page.getByRole("button", { name: "Sign in with titan" })
+		).toBeVisible();
+	});
+
+	test("signing in toasts the account name", async ({ page }) => {
+		await open(page, "account", ["no-auto-update"]);
+		await page.getByRole("button", { name: "Sign in with titan" }).click();
+		await expect(page.getByText(/^Signed in as /u)).toBeVisible({
+			timeout: 10_000,
+		});
 	});
 });
 

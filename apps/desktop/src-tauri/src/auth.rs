@@ -335,6 +335,14 @@ pub async fn start_sign_in(app: AppHandle, state: State<'_, AppState>) -> AppRes
         .map_err(|e| AppError::invalid(e.to_string()))
 }
 
+/// Drops the sign-in waiting in the browser: a link for it is ignored after.
+#[tauri::command]
+pub fn cancel_sign_in(state: State<'_, AppState>) {
+    if let Ok(mut slot) = state.pending_sign_in.lock() {
+        *slot = None;
+    }
+}
+
 /// The signed-in account, or `null` when signed out / the session expired
 /// (or belongs to a different site than the configured one).
 #[tauri::command]

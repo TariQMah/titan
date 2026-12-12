@@ -12,7 +12,7 @@ test.describe("chat", () => {
 	test("signed out: sign-in prompt, no channels", async ({ page }) => {
 		await open(page, "chat", []);
 		await expect(
-			page.getByRole("button", { name: "Sign in through Steam" })
+			page.getByRole("button", { name: "Sign in with titan" })
 		).toBeVisible();
 		await expect(
 			page.getByRole("navigation", { name: "Chat channels" })

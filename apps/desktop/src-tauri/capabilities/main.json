@@ -49,6 +49,7 @@
     "allow-launch-tf2",
     "allow-toggle-favorite",
     "allow-start-sign-in",
+    "allow-cancel-sign-in",
     "allow-get-account",
     "allow-get-notifications",
     "allow-sign-out",

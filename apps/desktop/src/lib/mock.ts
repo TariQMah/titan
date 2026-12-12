@@ -44,6 +44,7 @@ export function mockListen<E extends keyof Events>(
  * Preview / e2e scenarios, from `?mock=a,b` on the page URL:
  * - `no-tf2`: TF2 isn't found (content and custom folder unavailable);
  * - `signed-in`: start with a session;
+ * - `sign-in-waits`: a started sign-in never comes back from the browser;
  * - `account-offline`: a session exists but the API is unreachable;
  * - `servers-error`: the server list fails to load;
  * - `no-packs`, `no-servers`: the API answers with an empty pack / server list;
@@ -461,6 +462,10 @@ type Impl = {
 const updater = createUpdaterMock(scenarios, emit, mockError);
 const signedIn = createAccountMock(scenarios, mockError, {
 	account: () => account,
+	signIn: () => {
+		account = mockAccount;
+		emit("auth://changed", true);
+	},
 	signOut: () => {
 		account = null;
 		emit("auth://changed", false);
@@ -615,18 +620,6 @@ const impl: Impl = {
 		custom = custom.map((e) =>
 			e.name === name ? { ...e, conflicts: 0, enabled } : e
 		);
-		return null;
-	},
-	sign_out: () => {
-		account = null;
-		emit("auth://changed", false);
-		return null;
-	},
-	start_sign_in: () => {
-		setTimeout(() => {
-			account = mockAccount;
-			emit("auth://changed", true);
-		}, 800);
 		return null;
 	},
 	toggle_favorite: ({ address, name }) => {

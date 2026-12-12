@@ -1,29 +1,88 @@
 import { Button } from "@hype/ui/components/button";
-import { LogInIcon, ShieldIcon } from "lucide-react";
+import { ExternalLinkIcon, LogInIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
-import { useCommand } from "../lib/queries";
+import { useCommand, useEvent } from "../lib/queries";
+import { call } from "../lib/tauri";
+import { TitanMark } from "./logo";
 
-/** Signed-out state: sign in through Steam in the system browser. */
-export function SignInPrompt({ text, title }: { text: string; title: string }) {
+/** Matches the app's own limit on a sign-in started in the browser. */
+const SIGN_IN_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * Signed-out state: sign in with titan in the system browser (PKCE, deep
+ * link back). While the browser is open it waits, with a way to reopen the
+ * page or give up.
+ */
+export function SignInPrompt() {
+	const [waiting, setWaiting] = useState(false);
 	const signIn = useCommand("start_sign_in", [], {
-		success: () => "Continue in your browser. You'll be brought back here.",
+		error: () => setWaiting(false),
 	});
+	const start = () => {
+		setWaiting(true);
+		signIn.mutate(undefined);
+	};
+	const cancel = useCallback(() => {
+		setWaiting(false);
+		call("cancel_sign_in").catch(() => undefined);
+	}, []);
+
+	useEffect(() => {
+		if (!waiting) {
+			return;
+		}
+		const timer = setTimeout(() => {
+			cancel();
+			toast.error("Sign-in timed out. Try again.");
+		}, SIGN_IN_TIMEOUT_MS);
+		return () => clearTimeout(timer);
+	}, [waiting, cancel]);
+
+	const stopWaiting = useCallback(() => setWaiting(false), []);
+	useEvent("auth://error", stopWaiting);
+	useEvent("auth://changed", stopWaiting);
+
 	return (
-		<div className="max-w-sm space-y-4 text-center">
-			<div className="mx-auto flex size-12 items-center justify-center rounded-full border">
-				<ShieldIcon className="size-5" />
-			</div>
-			<div>
-				<h2 className="font-medium">{title}</h2>
-				<p className="text-muted-foreground mt-1 text-sm">{text}</p>
-			</div>
-			<Button
-				disabled={signIn.isPending}
-				onClick={() => signIn.mutate(undefined)}
-			>
-				<LogInIcon data-icon="inline-start" />
-				Sign in through Steam
-			</Button>
+		<div className="max-w-sm space-y-5 text-center">
+			<TitanMark className="mx-auto h-14" small />
+			{waiting ? (
+				<>
+					<div>
+						<h2 className="text-lg font-semibold">Finish in your browser</h2>
+						<p className="text-muted-foreground mt-1 text-sm">
+							Sign in on titan.tf. This window picks it up when you're done.
+						</p>
+					</div>
+					<div className="flex justify-center gap-2">
+						<Button
+							disabled={signIn.isPending}
+							onClick={() => signIn.mutate(undefined)}
+							variant="secondary"
+						>
+							<ExternalLinkIcon data-icon="inline-start" />
+							Open browser again
+						</Button>
+						<Button onClick={cancel} variant="ghost">
+							Cancel
+						</Button>
+					</div>
+				</>
+			) : (
+				<>
+					<div>
+						<h2 className="text-lg font-semibold">Sign in to titan</h2>
+						<p className="text-muted-foreground mt-1 text-sm">
+							You finish in your browser and come straight back.
+						</p>
+					</div>
+					<Button disabled={signIn.isPending} onClick={start}>
+						<LogInIcon data-icon="inline-start" />
+						Sign in with titan
+					</Button>
+				</>
+			)}
 		</div>
 	);
 }

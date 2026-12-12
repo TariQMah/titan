@@ -146,12 +146,26 @@ export function App() {
 
 	// Signing in or out changes everything account-bound (chat included).
 	const client = useQueryClient();
-	const onAuthChanged = useCallback(() => {
-		client.invalidateQueries({ queryKey: keys.account });
-		client.resetQueries({ queryKey: keys.notifications });
-		client.resetQueries({ queryKey: keys.sessions });
-		client.resetQueries({ queryKey: ["chat"] });
-	}, [client]);
+	const onAuthChanged = useCallback(
+		(signedIn: boolean) => {
+			client.resetQueries({ queryKey: keys.notifications });
+			client.resetQueries({ queryKey: keys.sessions });
+			client.resetQueries({ queryKey: ["chat"] });
+			client
+				.fetchQuery({
+					queryFn: () => call("get_account"),
+					queryKey: keys.account,
+					staleTime: 0,
+				})
+				.then((account) => {
+					if (signedIn && account) {
+						toast.success(`Signed in as ${account.user.name}`);
+					}
+				})
+				.catch(() => undefined);
+		},
+		[client]
+	);
 	useEvent("auth://changed", onAuthChanged);
 
 	return (
@@ -162,7 +176,10 @@ export function App() {
 			<div className="flex min-h-0 flex-1">
 				<aside className="flex w-60 shrink-0 flex-col">
 					<div
-						className="flex items-center gap-2.5 px-5 pt-6 pb-5 [&_*]:pointer-events-none"
+						className={cn(
+							"flex items-center gap-2.5 px-5 pb-5 [&_*]:pointer-events-none",
+							caption === "tinted" ? "pt-2" : "pt-6"
+						)}
 						data-tauri-drag-region
 					>
 						<TitanMark className="h-9" small />
@@ -241,7 +258,7 @@ export function App() {
 					)}
 				>
 					{caption === "custom" ? <TitleBar /> : null}
-					<main className="ln-main bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+					<main className="ln-main bg-background mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 						{page === "content" && <ContentPage />}
 						{page === "custom" && <CustomPage />}
 						{page === "servers" && <ServersPage />}
