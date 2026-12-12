@@ -8,7 +8,8 @@
 // A newer *required* build reloads the map after 5 s; a newer optional build
 // reloads an empty server after 30 s (also when the last player leaves),
 // otherwise it is applied at the next map change. `!version` prints the
-// running and the published build.
+// running build (and the commit it was built from, TITAN_COMMIT) and the
+// published build.
 
 #define VERSION_CHECK_SECONDS 60.0
 
@@ -120,7 +121,18 @@ static int Version_Compare()
 
 public Action Command_Version(int client, int args)
 {
-	ReplyToCommand(client, "%sServer is running on build %s", client > 0 ? TITAN_CHAT_TAG : "", TITAN_VERSION);
+	// The commit the plugins were built from (compile.sh --commit, version.inc), 12 characters
+	// like setup.sh's build name; not repeated when the build is named after it.
+	char commit[13];
+	strcopy(commit, sizeof(commit), TITAN_COMMIT);
+	if (commit[0] != '\0' && !StrEqual(commit, TITAN_VERSION))
+	{
+		ReplyToCommand(client, "%sServer is running on build %s (commit %s)", client > 0 ? TITAN_CHAT_TAG : "", TITAN_VERSION, commit);
+	}
+	else
+	{
+		ReplyToCommand(client, "%sServer is running on build %s", client > 0 ? TITAN_CHAT_TAG : "", TITAN_VERSION);
+	}
 	bool dev = Version_IsDev();
 	if (dev)
 	{
@@ -130,11 +142,16 @@ public Action Command_Version(int client, int args)
 	{
 		ReplyToCommand(client, "Attempting to discover newer builds on the global network..");
 	}
-	else if (Version_Compare() != 0)
+	else if (Version_Compare() > 0)
 	{
 		ReplyToCommand(client, "A %s build was found on the network - Titan %s (%s). The server will automatically %s.",
 			dev ? "stable" : "newer", g_sVersionGlobal, g_sVersionCommit,
 			dev ? "revert to a stable build when it's ready" : "update when it's ready");
+	}
+	else if (Version_Compare() < 0)
+	{
+		// Running a build newer than the published one (a test build): nothing to install.
+		ReplyToCommand(client, "Server is running a build newer than the network's (Titan %s).", g_sVersionGlobal);
 	}
 	else
 	{

@@ -12,10 +12,11 @@ The game description in the Steam server browser no longer shows a version numbe
 
 | Reply | Meaning |
 | --- | --- |
-| **Server is running on build ...** | The Titan version this server runs right now. |
+| **Server is running on build ...** | The Titan version this server runs right now, and the commit it was built from when the build has a separate number. |
 | **Server is running the latest build on the network.** | Nothing to worry about: the server is up to date. |
 | **A newer build was found on the network ...** | An update is out and the server installs it by itself. See [This server is running an older Titan version](/help/article/4). |
-| **Server is running on a development build.** | The server is testing a build. It goes back to the stable build at the next map change. |
+| **Server is running a build newer than the network's ...** | The server is testing a build that is not out yet. There is nothing to install. |
+| **Server is running on a development build.** | The server is testing a build. Once a stable build is out, it goes back to it at the next map change. |
 | **Attempting to discover newer builds on the global network..** | The server has not heard about the latest build yet. Try again in a minute. |
 
 You can also type the command in the developer console as \`sm_version\`.

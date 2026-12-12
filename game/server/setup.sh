@@ -106,6 +106,7 @@ fi
 G=$SRC/game
 cd /   # tf2 steps run from here: the caller's folder may be closed to tf2 (find, vendor.sh)
 COMMIT=$(git -C "$SRC" rev-parse --short=12 HEAD)
+COMMIT_FULL=$(git -C "$SRC" rev-parse HEAD)   # baked into the plugins (TITAN_COMMIT, !version)
 say "titan $COMMIT ($REF)"
 
 # ------------------------------------------------------------------ settings
@@ -206,7 +207,7 @@ for p in $TITAN_PLUGINS; do
 	list+=("$p.sp")
 done
 if [[ ${#list[@]} -gt 0 ]]; then
-	SPCOMP=$SPCOMP SM_INCLUDE=$INC bash "$G/scripts/compile.sh" --out "$BUILD.new/plugins" --version "$COMMIT" "${list[@]}" >>"$LOG" 2>&1 \
+	SPCOMP=$SPCOMP SM_INCLUDE=$INC bash "$G/scripts/compile.sh" --out "$BUILD.new/plugins" --version "$COMMIT" --commit "$COMMIT_FULL" "${list[@]}" >>"$LOG" 2>&1 \
 		|| { say "titan plugin compile FAILED (see $LOG)"; exit 1; }
 fi
 rm -rf "$BUILD.old"; [[ -d $BUILD ]] && mv "$BUILD" "$BUILD.old"; mv "$BUILD.new" "$BUILD"

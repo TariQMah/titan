@@ -3,8 +3,12 @@
 # (docs/game/ARCHITECTURE.md §10.4, §14.2). Warnings are errors (-E).
 # Exits non-zero on any error. Used by CI (.github/workflows/game.yml) and locally.
 #
-#   game/scripts/compile.sh [--out DIR] [--version X.Y.Z.N] [--each-standalone]
-#       [--define SYM]... [--include DIR]... [plugin.sp ...]
+#   game/scripts/compile.sh [--out DIR] [--version X.Y.Z.N] [--commit SHA]
+#       [--each-standalone] [--define SYM]... [--include DIR]... [plugin.sp ...]
+#
+# --version and --commit stamp the build into include/titan/version.inc
+# (TITAN_VERSION, TITAN_COMMIT: the git commit the plugins are built from, shown
+# by !version). --commit needs --version.
 #
 # --define and --include are for test builds only (scripts/game/live: the live
 # tests compile with --define TITAN_LIVETEST --include game/tests/include);
@@ -28,6 +32,7 @@ SPCOMP="${SPCOMP:-/opt/sourcemod/addons/sourcemod/scripting/spcomp64}"
 SM_INCLUDE="${SM_INCLUDE:-$(dirname "$SPCOMP")/include}"
 OUT="$ROOT/build/game/plugins"
 VERSION=""
+COMMIT=""
 STANDALONE=0
 PLUGINS=()
 DEFINES=()
@@ -37,6 +42,7 @@ while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--out) OUT="$2"; shift 2 ;;
 		--version) VERSION="$2"; shift 2 ;;
+		--commit) COMMIT="$2"; shift 2 ;;
 		--each-standalone) STANDALONE=1; shift ;;
 		--define)
 			if [[ ! "${2:-}" =~ ^[A-Z][A-Z0-9_]{0,63}$ ]]; then
@@ -45,7 +51,7 @@ while [[ $# -gt 0 ]]; do
 			fi
 			DEFINES+=("$2=1"); shift 2 ;;
 		--include) TEST_INCLUDES+=(-i"$2"); shift 2 ;;
-		-h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,27p' "$0"; exit 0 ;;
 		*) PLUGINS+=("$1"); shift ;;
 	esac
 done
@@ -73,6 +79,16 @@ fi
 WORK="$(mktemp -d)"
 trap 'rm -rf -- "$WORK"' EXIT
 EXTRA_INCLUDE=()
+if [[ -n "$COMMIT" ]]; then
+	if [[ ! "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]]; then
+		echo "compile.sh: invalid --commit '$COMMIT' (lowercase hex, 7 to 40 characters)" >&2
+		exit 2
+	fi
+	if [[ -z "$VERSION" ]]; then
+		echo "compile.sh: --commit needs --version" >&2
+		exit 2
+	fi
+fi
 if [[ -n "$VERSION" ]]; then
 	if [[ ! "$VERSION" =~ ^[0-9A-Za-z.+-]{1,32}$ ]]; then
 		echo "compile.sh: invalid --version '$VERSION'" >&2
@@ -85,6 +101,7 @@ if [[ -n "$VERSION" ]]; then
 #endif
 #define _titan_version_included
 #define TITAN_VERSION "$VERSION"
+#define TITAN_COMMIT "$COMMIT"
 VERSION_INC
 	EXTRA_INCLUDE=(-i"$WORK/include")
 fi
