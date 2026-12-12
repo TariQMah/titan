@@ -7,8 +7,8 @@ name: CI
 #
 # Two sizes, to keep pull requests fast:
 # - light, on every pull request and push to main: lint, types, hygiene,
-#   secret scan, dependency audit, tests, build, and the game, desktop and
-#   migrate suites when their paths changed;
+#   secret scan, dependency audit, tests, build, and the game and desktop
+#   suites when their paths changed;
 # - full, every job: a manual run (`gh workflow run ci.yml --ref <branch>`),
 #   or every run once the repository variable CI_FULL is `true`.
 on:
@@ -188,10 +188,8 @@ jobs:
       # their own like the plan guards.
       - name: Security regressions
         run: bun run test:security
-      # packages/migrate needs MariaDB: .github/workflows/migrate.yml runs it
-      # against the seeded legacy fixture.
       - name: Tests
-        run: bunx turbo run test --filter=!@hype/migrate
+        run: bunx turbo run test
 
   game-probe:
     name: Game API protocol probe (short mode)
