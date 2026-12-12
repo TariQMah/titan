@@ -168,7 +168,9 @@ void Cvars_OnConfigsExecuted()
 	Cvars_SetFloat("net_maxcleartime", 0.01);
 	Cvars_SetInt("sv_lowedict_action", 0);
 	Cvars_SetInt("sv_lowedict_threshold", 8);
-	Cvars_SetInt("sv_allowupload", 1);
+	// Security hold (Source-1-Games #8508): no client uploads (sprays, custom
+	// files) and no voice until Security lifts it.
+	Cvars_SetInt("sv_allowupload", 0);
 	Cvars_SetInt("sv_allowdownload", 1);
 	Cvars_SetInt("sv_parallel_packentities", 0);
 	Cvars_SetInt("sv_parallel_sendsnapshot", 0);
@@ -184,7 +186,7 @@ void Cvars_OnConfigsExecuted()
 	Cvars_SetInt("sv_pure_trace", 0);
 	Cvars_SetInt("sv_timeout", 9999);
 	Cvars_SetInt("sv_max_queries_sec", 5);
-	Cvars_SetInt("sv_voiceenable", 1);
+	Cvars_SetInt("sv_voiceenable", 0); // Security hold, see sv_allowupload above
 	Cvars_SetInt("host_thread_mode", 2);
 	Cvars_SetString("sv_allow_point_servercommand", "always");
 

@@ -59,7 +59,8 @@
       ],
       "install": [
         "addons/sourcemod/extensions/rip.ext.so",
-        "addons/sourcemod/extensions/x64/rip.ext.so"
+        "addons/sourcemod/extensions/x64/rip.ext.so",
+        "addons/sourcemod/configs/ripext/ca-bundle.crt"
       ],
       "license": "GPL-3.0-only, https://github.com/ErikMinekus/sm-ripext"
     }

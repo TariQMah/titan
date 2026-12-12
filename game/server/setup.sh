@@ -59,15 +59,16 @@ tf2_install() { sudo -u tf2 install -m 644 "$@"; }
 # this: tf2 owns that tree and the game keeps running during setup, so a hijacked game process could
 # swap a folder for a link at any moment. As tf2, such a link only reaches what tf2 could write anyway.
 as_tf2() { sudo -u tf2 "$@"; }
-# Older setup.sh versions wrote these as root. Give them back to tf2 once, before tf2 writes in them.
-# (chown -R does not follow links; it runs only while a root-owned file is left.)
+# Older setup.sh versions wrote these as root. Root never chowns the game tree itself (tf2 could have
+# put links or hard links in it): setup stops and prints the command for the operator to check and run.
 tf2_own() {
 	local d l=()
 	for d in "$T/steamcmd" "$TF/addons" "$TF/cfg" "$TF/maps"; do [[ -d $d && ! -L $d ]] && l+=("$d"); done
 	[[ ${#l[@]} -gt 0 && -n $(find "${l[@]}" ! -user tf2 -print -quit) ]] || return 0
-	# a hard link tf2 made to a root file would be chowned too: only with the kernel guard on (Ubuntu default)
-	[[ $(sysctl -n fs.protected_hardlinks 2>/dev/null) == 1 ]] || { say "STOP: root-owned files under ${l[*]} and fs.protected_hardlinks is off; chown them to tf2 by hand"; exit 3; }
-	chown -R tf2:tf2 "${l[@]}"; say "gave root-owned files under ${l[*]} back to tf2"
+	say "STOP: files not owned by tf2 under ${l[*]} (left by an older setup.sh). Check them, then run:"
+	say "  chown -R tf2:tf2 ${l[*]}"
+	say "and run setup.sh again."
+	exit 3
 }
 # Second guard (root no longer writes in the game tree): stop when a folder on the way is a link, or
 # when anything under tf/addons or tf/cfg is a link (a stock install has none).
@@ -314,7 +315,7 @@ c=$SM/configs
 } | tf2_write "$c/admins_simple.ini" 644
 n=$(grep -c '"@titan-admins"' "$c/admins_simple.ini" || true)   # the loop ran in a subshell
 say "$n titan-admins"
-chown -R tf2:tf2 "$R/state"   # the map helper's state (-R does not follow links)
+install -d -o tf2 -g tf2 "$R/state"   # the map helper's state: only the folder, never its contents
 
 # ------------------------------------------------------------------ 6. tools, map helper, rotation maps
 no_links
