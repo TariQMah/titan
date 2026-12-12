@@ -9,12 +9,20 @@
 //   sm_titantest_api    titan-api reaches the local API: state Online within
 //                       90 s, clock synced (the harness then checks in the
 //                       database that the server's events were applied)
+//   sm_titantest_arcade the in-game casino gate (include/titan/arcade.inc):
+//                       its decision for each `arcade` section the API can
+//                       send, and the refusal line players read
+//   sm_titantest_arcade_as <0|1|2> <command>
+//                       runs a gated command as the first bot with the gate
+//                       forced to hidden (0), refused (1) or allowed (2); the
+//                       plugin's gate prints "[TITAN ARCADE] <cmd> ... -> <outcome>"
 
 #pragma semicolon 1
 #pragma newdecls required
 
 #include <sourcemod>
 #include <titan/api>
+#include <titan/arcade>
 #include <titan/test>
 #include <titan/version>
 
@@ -30,11 +38,15 @@ public Plugin myinfo =
 };
 
 int g_iApiWaited;
+ConVar g_cvArcade;
 
 public void OnPluginStart()
 {
 	RegServerCmd("sm_titantest_boot", Command_Boot, "Live test: every titan plugin runs");
 	RegServerCmd("sm_titantest_api", Command_Api, "Live test: titan-api round trip to the local API");
+	RegServerCmd("sm_titantest_arcade", Command_Arcade, "Live test: the casino gate's decisions and refusal line");
+	RegServerCmd("sm_titantest_arcade_as", Command_ArcadeAs, "Live test: run a gated command as a bot with the gate forced");
+	g_cvArcade = CreateConVar("titan_livetest_arcade", "-1", "Live test only: the casino gate state forced on bots (-1 none, 0 hidden, 1 refused, 2 allowed)", 0, true, -1.0, true, 2.0);
 	PinBotClasses();
 }
 
@@ -136,4 +148,79 @@ public Action Timer_WaitOnline(Handle timer)
 	TitanTest_Check(skew >= -5 && skew <= 5, "API clock within 5 s of the server (skew %d s)", skew);
 	TitanTest_End();
 	return Plugin_Stop;
+}
+
+/* --------------------------------- arcade --------------------------------- */
+
+/** One decision of TitanArcade_FromSection for a section body as the API sends it. */
+void Arcade_Case(const char[] body, bool online, TitanArcade expected, const char[] name)
+{
+	JSONObject section = null;
+	char shown[96] = "no section";
+	if (body[0] != '\0')
+	{
+		section = JSONObject.FromString(body);
+		strcopy(shown, sizeof(shown), body);
+	}
+	if (!online)
+	{
+		StrCat(shown, sizeof(shown), " (API down)");
+	}
+	char want[16] = "refused";
+	if (expected == TitanArcade_Allowed)
+	{
+		strcopy(want, sizeof(want), "allowed");
+	}
+	else if (expected == TitanArcade_Hidden)
+	{
+		strcopy(want, sizeof(want), "hidden");
+	}
+	TitanArcade got = TitanArcade_FromSection(section, online);
+	delete section;
+	TitanTest_Equal(view_as<int>(got), view_as<int>(expected), "%s: %s -> %s", name, shown, want);
+}
+
+public Action Command_Arcade(int args)
+{
+	TitanTest_Begin("arcade");
+	Arcade_Case("{\"adult\":false,\"enabled\":true}", true, TitanArcade_Refused, "no linked answer or under 18");
+	Arcade_Case("{\"adult\":true,\"enabled\":true}", true, TitanArcade_Allowed, "confirmed 18+");
+	Arcade_Case("{\"adult\":true,\"enabled\":true}", false, TitanArcade_Refused, "confirmed 18+, API down");
+	Arcade_Case("{\"adult\":true,\"enabled\":false}", true, TitanArcade_Hidden, "flag off, 18+");
+	Arcade_Case("{\"adult\":false,\"enabled\":false}", true, TitanArcade_Hidden, "flag off, not 18+");
+	Arcade_Case("{\"error\":\"NOT_PRESENT\"}", true, TitanArcade_Refused, "not in game on this server");
+	Arcade_Case("", true, TitanArcade_Refused, "status unknown (cache or no session)");
+	char plain[128];
+	int visible = TitanArcade_PlainRefusal(plain, sizeof(plain));
+	PrintToServer("[TITAN ARCADE] refusal line: [Titan] %s", plain);
+	TitanTest_Check(StrEqual(plain, "Confirm you're 18+ at titan.tf to play."), "refusal text is \"%s\"", plain);
+	TitanTest_Check(visible <= 56, "refusal is %d visible characters after the [Titan] tag (at most 56)", visible);
+	TitanTest_Check(StrContains(plain, "titan.tf") != -1, "refusal points to titan.tf");
+	TitanTest_End();
+	return Plugin_Handled;
+}
+
+public Action Command_ArcadeAs(int args)
+{
+	char state[4], command[64];
+	GetCmdArg(1, state, sizeof(state));
+	GetCmdArg(2, command, sizeof(command));
+	int bot = 0;
+	for (int i = 1; i <= MaxClients && bot == 0; i++)
+	{
+		if (IsClientInGame(i) && IsFakeClient(i) && !IsClientSourceTV(i))
+		{
+			bot = i;
+		}
+	}
+	if (bot == 0 || command[0] == '\0')
+	{
+		PrintToServer("[TITAN ARCADE] no bot or no command");
+		return Plugin_Handled;
+	}
+	g_cvArcade.SetInt(StringToInt(state));
+	PrintToServer("[TITAN ARCADE] as bot client=%d state=%s: %s", bot, state, command);
+	FakeClientCommand(bot, "%s", command);
+	g_cvArcade.SetInt(-1);
+	return Plugin_Handled;
 }

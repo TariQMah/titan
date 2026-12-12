@@ -25,9 +25,10 @@ Exit code 0 means every check passed. Exit code 1 means a check failed, a suite 
 | --- | --- |
 | boot | Every extension loads; every plugin of `game/plugins.txt` is loaded and running |
 | api | titan-api goes Online against the local API, the clock syncs, heartbeat events reach the database as applied, a heartbeat ping with the current map and the SourceMod and plugin versions is stored, the outbox drains, no dead letters, no rejected or expired events |
+| arcade | The casino gate (`include/titan/arcade.inc`): its decision for each `arcade` section the API can send (no linked answer or under 18, 18+, API down, flag off, not in game, unknown), the refusal line and its length; then every gated casino, coinflip, bounty, chest, farm, lottery and giveaway command run by a bot with the gate forced (test build only, `titan_livetest_arcade`): flag off returns `Plugin_Continue` (no such command), refused answers with the line, 18+ passes |
 | taunts | One bot of each of the 9 classes; every `!taunt` menu entry plays on every class that can use it |
 
-Run some suites only with `--suites boot,api`.
+Run some suites only with `--suites boot,api,arcade`.
 
 ## Setup on a new PC
 

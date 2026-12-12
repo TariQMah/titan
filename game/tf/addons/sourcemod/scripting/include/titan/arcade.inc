@@ -32,15 +32,80 @@ enum TitanArcade
 	TitanArcade_Allowed
 };
 
+#if defined TITAN_LIVETEST
+/**
+ * Test build only (docs/game/LIVE-TESTS.md, never shipped): the state the
+ * titan-livetest convar `titan_livetest_arcade` forces on bots, which have no
+ * Steam account to link; -1 when unset or for anyone else.
+ */
+stock int TitanArcade_TestState(int client)
+{
+	if (client < 1 || client > MaxClients || !IsClientInGame(client) || !IsFakeClient(client))
+	{
+		return -1;
+	}
+	ConVar forced = FindConVar("titan_livetest_arcade");
+	return forced == null ? -1 : forced.IntValue;
+}
+
+/** Test build only: one console line per gated command, read by the live `arcade` suite. */
+stock void TitanArcade_TestLog(int client, bool pass, Action result)
+{
+	char cmd[64];
+	GetCmdArg(0, cmd, sizeof(cmd));
+	char outcome[16] = "handled";
+	if (pass)
+	{
+		strcopy(outcome, sizeof(outcome), "pass");
+	}
+	else if (result == Plugin_Continue)
+	{
+		strcopy(outcome, sizeof(outcome), "continue");
+	}
+	PrintToServer("[TITAN ARCADE] %s client=%d -> %s", cmd, client, outcome);
+}
+#endif
+
 /** Whether `client` is a connected human (the gate does not apply to the console or bots). */
 stock bool TitanArcade_IsHuman(int client)
 {
+#if defined TITAN_LIVETEST
+	if (TitanArcade_TestState(client) >= 0)
+	{
+		return true;
+	}
+#endif
 	return client > 0 && client <= MaxClients && IsClientInGame(client) && !IsFakeClient(client);
+}
+
+/**
+ * The decision for one live `arcade` section ({ adult, enabled }) while
+ * titan-api is `online` or not: the flag off hides; otherwise only a
+ * confirmed 18+ answer with the API up plays. Null or malformed is Refused.
+ */
+stock TitanArcade TitanArcade_FromSection(JSONObject section, bool online)
+{
+	if (section == null || !section.HasKey("enabled") || !section.HasKey("adult"))
+	{
+		return TitanArcade_Refused;
+	}
+	if (!section.GetBool("enabled"))
+	{
+		return TitanArcade_Hidden;
+	}
+	return section.GetBool("adult") && online ? TitanArcade_Allowed : TitanArcade_Refused;
 }
 
 /** The gate for one human player; fails closed (Refused) whenever the section is not live. */
 stock TitanArcade TitanArcade_State(int client)
 {
+#if defined TITAN_LIVETEST
+	int forced = TitanArcade_TestState(client);
+	if (forced >= 0)
+	{
+		return view_as<TitanArcade>(forced);
+	}
+#endif
 	if (!TitanArcade_IsHuman(client) || !LibraryExists(TITAN_API_LIBRARY)
 		|| !TitanAPI_IsPlayerLoaded(client) || TitanAPI_IsPlayerFromCache(client))
 	{
@@ -48,22 +113,7 @@ stock TitanArcade TitanArcade_State(int client)
 	}
 	// Live sections only (null when loaded from the cache); `{ error }` before the session.
 	JSONObject section = view_as<JSONObject>(TitanAPI_GetJSON(client, "arcade"));
-	if (section == null)
-	{
-		return TitanArcade_Refused;
-	}
-	TitanArcade state = TitanArcade_Refused;
-	if (section.HasKey("enabled") && section.HasKey("adult"))
-	{
-		if (!section.GetBool("enabled"))
-		{
-			state = TitanArcade_Hidden;
-		}
-		else if (section.GetBool("adult") && TitanAPI_IsOnline())
-		{
-			state = TitanArcade_Allowed;
-		}
-	}
+	TitanArcade state = TitanArcade_FromSection(section, TitanAPI_IsOnline());
 	delete section;
 	return state;
 }
@@ -72,6 +122,34 @@ stock TitanArcade TitanArcade_State(int client)
 stock void TitanArcade_Refuse(int client)
 {
 	Titan_PrintToChat(client, TITAN_ARCADE_REFUSAL);
+#if defined TITAN_LIVETEST
+	char plain[128];
+	TitanArcade_PlainRefusal(plain, sizeof(plain));
+	PrintToServer("[TITAN ARCADE] refusal to client=%d: [Titan] %s", client, plain);
+#endif
+}
+
+/** The refusal line as players read it: the colour codes taken out. */
+stock int TitanArcade_PlainRefusal(char[] buffer, int maxlength)
+{
+	char raw[128];
+	strcopy(raw, sizeof(raw), TITAN_ARCADE_REFUSAL);
+	int n = 0;
+	for (int i = 0; raw[i] != '\0' && n < maxlength - 1; i++)
+	{
+		if (raw[i] == '\x07')
+		{
+			i += 6; // \x07RRGGBB
+			continue;
+		}
+		if (raw[i] == '\x01')
+		{
+			continue;
+		}
+		buffer[n++] = raw[i];
+	}
+	buffer[n] = '\0';
+	return n;
 }
 
 /** Draw the casino menu rows? Everyone sees them unless the flag is off. */
@@ -110,11 +188,12 @@ stock bool TitanArcade_Command(int client, Action &result)
 	{
 		return true;
 	}
+	bool pass = false;
 	switch (TitanArcade_State(client))
 	{
 		case TitanArcade_Allowed:
 		{
-			return true;
+			pass = true;
 		}
 		case TitanArcade_Hidden:
 		{
@@ -125,5 +204,8 @@ stock bool TitanArcade_Command(int client, Action &result)
 			TitanArcade_Refuse(client);
 		}
 	}
-	return false;
+#if defined TITAN_LIVETEST
+	TitanArcade_TestLog(client, pass, result);
+#endif
+	return pass;
 }

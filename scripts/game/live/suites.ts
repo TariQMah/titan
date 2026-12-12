@@ -111,6 +111,52 @@ async function waitForDrain(rcon: Rcon, timeoutMs: number) {
 	}
 }
 
+/**
+ * Every console command behind the casino gate (include/titan/arcade.inc), as
+ * registered by titan-casino, titan-bounty, titan-items, titan-farm and
+ * titan-store. Bots have no Steam account to link, so the suite forces the
+ * gate's state on a bot (titan_livetest_arcade, test build only) and runs each
+ * command as that bot.
+ */
+const ARCADE_COMMANDS = [
+	...["sm_mg", "sm_mini", "sm_minigame", "sm_minigames", "sm_game", "sm_games"],
+	...["sm_arcade", "sm_casino", "sm_dep", "sm_deposit", "sm_jp", "sm_jack"],
+	...["sm_pot", "sm_jackpot", "sm_coin", "sm_coins", "sm_random", "sm_toss"],
+	...["sm_flip", "sm_flips", "sm_flipc", "sm_flipcoin", "sm_coinf"],
+	...["sm_coinflip", "sm_rps", "sm_rock", "sm_stone", "sm_paper", "sm_scissor"],
+	...["sm_scissors", "sm_coinbet", "sm_rpsbet", "sm_tow", "sm_tower"],
+	...["sm_towers", "sm_b", "sm_bounty", "sm_bounties", "sm_listbounties"],
+	...["sm_topbounties", "sm_setbounty", "sm_ch", "sm_chest", "sm_chests"],
+	...["sm_openchest", "sm_openchests", "sm_farm", "sm_luck", "sm_lucky"],
+	...["sm_lot", "sm_lottery", "sm_give", "sm_giveaway", "sm_giveaways"],
+];
+
+/** The gate's states (enum TitanArcade) and what a gated command then does. */
+const ARCADE_STATES = [
+	{ name: "flag off", outcome: "continue", state: 0 },
+	{ name: "not confirmed 18+", outcome: "handled", state: 1 },
+	{ name: "confirmed 18+", outcome: "pass", state: 2 },
+];
+
+const ARCADE_LINE =
+	/\[TITAN ARCADE\] (?<cmd>\S+) client=\d+ -> (?<outcome>\w+)/gu;
+
+/** The gate lines of one forced run: command -> outcome. */
+function arcadeOutcomes(text: string): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const m of text.matchAll(ARCADE_LINE)) {
+		out.set(m.groups?.cmd ?? "", m.groups?.outcome ?? "");
+	}
+	return out;
+}
+
+async function waitForBot(rcon: Rcon, count: number, timeoutMs: number) {
+	const end = Date.now() + timeoutMs;
+	while ((await botCount(rcon)) < count && Date.now() < end) {
+		await sleep(1000);
+	}
+}
+
 export const SUITES: Suite[] = [
 	{
 		about: "every titan plugin and runtime extension loads and runs",
@@ -195,6 +241,40 @@ export const SUITES: Suite[] = [
 				"no event was rejected or expired",
 				bad.map((e) => `${e.type} ${e.status} x${e.n}`).join(", ")
 			);
+		},
+	},
+	{
+		about:
+			"the casino gate: its decisions, the refusal line, and every gated command run by a bot with the gate forced",
+		name: "arcade",
+		async run(ctx) {
+			await pluginSuite(ctx, "arcade", "sm_titantest_arcade", 30_000);
+			await ctx.rcon.exec("tf_bot_kick all");
+			await ctx.rcon.exec("tf_bot_add 1 scout red easy noquota");
+			await waitForBot(ctx.rcon, 1, 30_000);
+			await sleep(3000);
+			for (const s of ARCADE_STATES) {
+				for (const cmd of ARCADE_COMMANDS) {
+					const from = readConsole(ctx.cfg).length;
+					const reply = await ctx.rcon.exec(
+						`sm_titantest_arcade_as ${s.state} ${cmd}`
+					);
+					let text = reply;
+					if (!arcadeOutcomes(text).has(cmd)) {
+						await sleep(500);
+						text = `${reply}\n${readConsole(ctx.cfg).slice(from)}`;
+					}
+					const got = arcadeOutcomes(text).get(cmd);
+					check(
+						ctx,
+						"arcade",
+						got === s.outcome,
+						`${s.name}: ${cmd} -> ${s.outcome}`,
+						`got ${got ?? "no gate line"}`
+					);
+				}
+			}
+			await ctx.rcon.exec("tf_bot_kick all");
 		},
 	},
 	{
