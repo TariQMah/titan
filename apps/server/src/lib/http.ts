@@ -14,6 +14,7 @@ import { z } from "zod";
 import { ENV } from "../env.server";
 import { auth } from "../services";
 import { staffGrantExpired } from "../services/core/roles";
+import { csrfOriginsFor, requestOrigin } from "./csrf-origins";
 import { forbidden, HttpError, unauthorized } from "./errors";
 import { tagRoute } from "./route-meta";
 import { markStaffAudited, staffAuditTrail } from "./staff-audit";
@@ -383,29 +384,8 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export const CLIENT_ERRORS_PATH = "/api/core/client-errors";
 const ALLOWED_CONTENT_TYPES = ["application/json", "multipart/form-data"];
 
-function originOf(value: string | null | undefined): string | null {
-	if (!value) {
-		return null;
-	}
-	try {
-		const url = new URL(value);
-		return url.protocol === "http:" || url.protocol === "https:"
-			? url.origin
-			: `${url.protocol}//`;
-	} catch {
-		return null;
-	}
-}
-
-/**
- * `trustedOrigins` as `originOf` reads a request: a native origin keeps only
- * its scheme (`titan-desktop://auth` → `titan-desktop://`), so Titan Desktop's
- * `Origin: titan-desktop://auth` passes like the app's `hype://`. A web page
- * cannot send a custom-scheme Origin.
- */
-const csrfOrigins = new Set(
-	[...trustedOrigins].map((origin) => originOf(origin) ?? origin)
-);
+/** See `csrfOriginsFor`: web origins exact, our own native apps by scheme. */
+const csrfOrigins = csrfOriginsFor(ENV);
 
 /**
  * CSRF protection for state-changing requests (applied to /api/* except
@@ -438,9 +418,9 @@ export const csrf = createMiddleware<AppEnv>((c, next) => {
 		return next();
 	}
 	const origin =
-		originOf(headers.get("origin")) ??
-		originOf(headers.get("referer")) ??
-		originOf(headers.get("expo-origin"));
+		requestOrigin(headers.get("origin")) ??
+		requestOrigin(headers.get("referer")) ??
+		requestOrigin(headers.get("expo-origin"));
 	if (!(origin && csrfOrigins.has(origin))) {
 		throw new HttpError(403, "CSRF", "Untrusted origin");
 	}
