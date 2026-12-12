@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { LookPreviewBoard } from "./look-preview-board";
+import { LookPreviewChunk } from "./look-preview-chunk";
 
 export const metadata: Metadata = {
 	robots: { follow: false, index: false },
@@ -17,5 +17,5 @@ export default function LookPreviewPage() {
 	if (process.env.NODE_ENV === "production") {
 		notFound();
 	}
-	return <LookPreviewBoard />;
+	return <LookPreviewChunk />;
 }
