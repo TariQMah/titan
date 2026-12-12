@@ -11,9 +11,9 @@ import { TitanMark } from "./logo";
 const SIGN_IN_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
- * Signed-out state: sign in with titan in the system browser (PKCE, deep
- * link back). While the browser is open it waits, with a way to reopen the
- * page or give up.
+ * Signed-out state, one centred card: sign in with titan in the system
+ * browser (PKCE, deep link back). While the browser is open it waits, with a
+ * way to reopen the page or give up.
  */
 export function SignInPrompt() {
 	const [waiting, setWaiting] = useState(false);
@@ -45,7 +45,7 @@ export function SignInPrompt() {
 	useEvent("auth://changed", stopWaiting);
 
 	return (
-		<div className="max-w-sm space-y-5 text-center">
+		<div className="bg-card w-full max-w-[400px] space-y-5 rounded-2xl p-8 text-center">
 			<TitanMark className="mx-auto h-14" small />
 			{waiting ? (
 				<>
@@ -77,7 +77,11 @@ export function SignInPrompt() {
 							You finish in your browser and come straight back.
 						</p>
 					</div>
-					<Button disabled={signIn.isPending} onClick={start}>
+					<Button
+						className="bg-brand text-brand-foreground hover:bg-brand/90 h-10 rounded-full px-5"
+						disabled={signIn.isPending}
+						onClick={start}
+					>
 						<LogInIcon data-icon="inline-start" />
 						Sign in with titan
 					</Button>
