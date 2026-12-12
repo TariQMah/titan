@@ -1,6 +1,6 @@
 "use client";
 
-import { SheetBody, SheetFooter } from "@hype/ui/components/bottom-sheet";
+import { SheetBody, SheetFooter } from "@hype/ui/components/sheet-parts";
 import { cn } from "@hype/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { XIcon } from "lucide-react";
