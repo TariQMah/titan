@@ -162,6 +162,7 @@ export function createAccountMock(
 	messages.set(US1, [message(US1, MEDIC, "wave 4 tank incoming", 9 * MINUTE)]);
 	const pending = new Map<string, ChatMessage[]>();
 	const PAGE = 14;
+	let sendFailed = false;
 
 	let notifications: NotificationItem[] = [
 		{
@@ -289,6 +290,12 @@ export function createAccountMock(
 					items: all.slice(start, Math.max(end, 0)),
 				};
 			}
+			if (scenarios.has("chat-offline")) {
+				throw fail(
+					"NETWORK",
+					"network error: error sending request for url (https://hype.titan.tf/api/chat/messages)"
+				);
+			}
 			const fresh = pending.get(channel) ?? [];
 			pending.delete(channel);
 			all.push(...fresh);
@@ -322,7 +329,7 @@ export function createAccountMock(
 				emotes: EMOTES,
 				hasMore: all.length > items.length,
 				items,
-				players: channel === "global" ? [] : [MEDIC, SCOUT],
+				players: channel === "global" ? [MEDIC, SCOUT, PYRO] : [MEDIC, SCOUT],
 			};
 		},
 		chat_send: ({ channel, message: text }) => {
@@ -331,6 +338,14 @@ export function createAccountMock(
 			const clean = text.trim();
 			if (!clean || clean.length > 500) {
 				throw fail("INVALID", "invalid input: message is empty or too long");
+			}
+			// The first send is lost on the way (its Retry goes through).
+			if (scenarios.has("chat-send-fails") && !sendFailed) {
+				sendFailed = true;
+				throw fail(
+					"NETWORK",
+					"network error: error sending request for url (https://hype.titan.tf/api/chat/messages)"
+				);
 			}
 			const item = message(channel, ME, clean, 0);
 			messages.set(channel, [...(messages.get(channel) ?? []), item]);

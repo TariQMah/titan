@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 import type { ChatMessage } from "@hype/contracts/chat";
 
 import {
+	bubblePosition,
 	channelPreview,
+	groupMessages,
 	laterId,
 	messageParts,
-	startsGroup,
+	originText,
 	unseen,
 	uuidV4,
 } from "./chat";
@@ -14,11 +16,20 @@ const HAPPY = "https://media.titan.tf/emotes/happy.webp";
 const UUID_V4_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
-const msg = (id: string, steamId: string, at: string) =>
+const msg = (
+	id: string,
+	steamId: string,
+	at: string,
+	extra: Partial<ChatMessage> = {}
+) =>
 	({
 		author: { steamId },
 		createdAt: at,
 		id,
+		mine: false,
+		serverName: "",
+		web: false,
+		...extra,
 	}) as ChatMessage;
 
 describe("chat helpers", () => {
@@ -47,12 +58,46 @@ describe("chat helpers", () => {
 		expect(unseen([b], seen)).toEqual([]);
 	});
 
-	test("one author within five minutes shares a header", () => {
+	test("one author, one place, within five minutes is one group", () => {
 		const a = msg("a", "1", "2026-12-12T10:00:00Z");
-		expect(startsGroup(a, undefined)).toBe(true);
-		expect(startsGroup(msg("b", "1", "2026-12-12T10:04:00Z"), a)).toBe(false);
-		expect(startsGroup(msg("c", "2", "2026-12-12T10:01:00Z"), a)).toBe(true);
-		expect(startsGroup(msg("d", "1", "2026-12-12T10:06:00Z"), a)).toBe(true);
+		const groups = groupMessages([
+			a,
+			msg("b", "1", "2026-12-12T10:04:00Z"),
+			msg("c", "2", "2026-12-12T10:05:00Z"),
+			msg("d", "2", "2026-12-12T10:11:00Z"),
+			msg("e", "2", "2026-12-12T10:12:00Z", { serverName: "Titan US #1" }),
+			msg("f", "3", "2026-12-12T10:13:00Z", { mine: true }),
+		]);
+		expect(groups.map((g) => g.items.map((m) => m.id))).toEqual([
+			["a", "b"],
+			["c"],
+			["d"],
+			["e"],
+			["f"],
+		]);
+		expect(groups.map((g) => g.own)).toEqual([
+			false,
+			false,
+			false,
+			false,
+			true,
+		]);
+	});
+
+	test("bubble corners follow the place in the group", () => {
+		expect(bubblePosition(0, 1)).toBe("single");
+		expect(bubblePosition(0, 3)).toBe("first");
+		expect(bubblePosition(1, 3)).toBe("middle");
+		expect(bubblePosition(2, 3)).toBe("last");
+	});
+
+	test("origin: the server in Global, and Web", () => {
+		const m = msg("a", "1", "2026-12-12T10:00:00Z", {
+			serverName: "Titan US #1",
+			web: true,
+		});
+		expect(originText(m, true)).toBe("Titan US #1 · Web");
+		expect(originText(m, false)).toBe("Web");
 	});
 
 	test("idempotency keys are UUID v4", () => {

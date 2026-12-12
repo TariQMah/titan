@@ -51,6 +51,8 @@ export function mockListen<E extends keyof Events>(
  * - `notifications-error`: the notifications fail to load (e.g. the
  *   response does not deserialize);
  * - `chat-error`: the chat channels fail to load;
+ * - `chat-send-fails`: the first chat message is not sent (Retry works);
+ * - `chat-offline`: a channel opens, then polling it fails (Reconnecting);
  * - `caption-custom`: the UI draws the window caption (Windows 10);
  * - `no-auto-update`: auto-update content is off;
  * - `update-downloading`, `update-ready`: see mock-updates.ts.

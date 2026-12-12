@@ -4,34 +4,44 @@ import { Button } from "@hype/ui/components/button";
 import { Skeleton } from "@hype/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
-import {
-	GlobeIcon,
-	RefreshCwIcon,
-	ServerIcon,
-	WifiOffIcon,
-} from "lucide-react";
+import { RefreshCwIcon, WifiOffIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { Composer, MessageRow } from "../components/chat-parts";
+import type { FailedMessage } from "../components/chat-parts";
+import {
+	ChannelAvatar,
+	ChannelPlayersButton,
+	Composer,
+	FailedBubble,
+	MessageBubbles,
+} from "../components/chat-parts";
 import { PageBody, PageHeader } from "../components/page";
 import { SignInPrompt } from "../components/sign-in-prompt";
-import { channelPreview, startsGroup } from "../lib/chat";
-import { keys, useAccount } from "../lib/queries";
+import { channelPreview, groupMessages } from "../lib/chat";
+import { timeAgo } from "../lib/format";
+import { keys, useAccount, useCommand } from "../lib/queries";
 import { call, errorMessage } from "../lib/tauri";
 import { useChatFeed } from "../lib/use-chat-feed";
 
 const CHANNELS_POLL_MS = 15_000;
+
+/** "3m", "2h", "now": the time beside a channel's newest message. */
+const shortAgo = (iso: string) =>
+	timeAgo(iso).replace(/ ago$/u, "").replace("just now", "now");
 
 function Conversation({ channel }: { channel: ChatChannel }) {
 	const feed = useChatFeed(channel.id);
 	const scroller = useRef<HTMLDivElement>(null);
 	const atBottom = useRef<boolean>(true);
 	const prepend = useRef<number | null>(null);
+	const [failed, setFailed] = useState<FailedMessage[]>([]);
+	const retry = useCommand("chat_send", [keys.chatChannels]);
+	const groups = useMemo(() => groupMessages(feed.items), [feed.items]);
 
 	useLayoutEffect(() => {
 		const el = scroller.current;
-		if (!el || feed.items.length === 0) {
+		if (!el || (feed.items.length === 0 && failed.length === 0)) {
 			return;
 		}
 		if (prepend.current !== null) {
@@ -40,11 +50,24 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 		} else if (atBottom.current) {
 			el.scrollTop = el.scrollHeight;
 		}
-	}, [feed.items]);
+	}, [feed.items, failed]);
 
 	const loadOlder = () => {
 		prepend.current = scroller.current?.scrollHeight ?? null;
 		feed.loadOlder();
+	};
+
+	const resend = (message: FailedMessage) => {
+		retry.mutate(
+			{ channel: channel.id, key: message.key, message: message.message },
+			{
+				onSuccess: ({ emotes, item }) => {
+					atBottom.current = true;
+					setFailed((prev) => prev.filter((f) => f.key !== message.key));
+					feed.appendOwn(item, emotes);
+				},
+			}
+		);
 	};
 
 	let body: ReactNode;
@@ -67,7 +90,8 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 		body = (
 			<div
 				aria-label={`${channel.name} messages`}
-				className="min-h-0 flex-1 overflow-y-auto px-4 pb-3"
+				// The list fades out under the header instead of being cut.
+				className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-2 [mask-image:linear-gradient(to_bottom,transparent,#000_16px)]"
 				onScroll={(event) => {
 					const el = event.currentTarget;
 					atBottom.current =
@@ -77,7 +101,7 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 				role="log"
 			>
 				{feed.hasMore ? (
-					<div className="flex justify-center pt-3">
+					<div className="flex justify-center pb-3">
 						<Button
 							disabled={feed.loadingOlder}
 							onClick={loadOlder}
@@ -90,18 +114,28 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 						</Button>
 					</div>
 				) : null}
-				{feed.items.length === 0 ? (
+				{feed.items.length === 0 && failed.length === 0 ? (
 					<p className="text-muted-foreground py-10 text-center text-sm">
 						No messages yet. Say hi.
 					</p>
 				) : (
-					<ul>
-						{feed.items.map((item, i) => (
-							<MessageRow
+					<ul className="flex flex-col gap-3">
+						{groups.map((group) => (
+							<MessageBubbles
 								emotes={feed.emotes}
-								first={startsGroup(item, feed.items[i - 1])}
-								item={item}
-								key={item.id}
+								group={group}
+								key={group.id}
+								showServer={channel.kind === "global"}
+							/>
+						))}
+						{failed.map((message) => (
+							<FailedBubble
+								failed={message}
+								key={message.key}
+								onRetry={() => resend(message)}
+								retrying={
+									retry.isPending && retry.variables?.key === message.key
+								}
 							/>
 						))}
 					</ul>
@@ -111,9 +145,9 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 	} else {
 		body = (
 			<div className="flex-1 space-y-3 p-4">
-				<Skeleton className="h-10" />
-				<Skeleton className="h-10" />
-				<Skeleton className="h-10 w-2/3" />
+				<Skeleton className="h-10 w-1/2 rounded-[20px]" />
+				<Skeleton className="h-10 w-2/5 rounded-[20px]" />
+				<Skeleton className="ml-auto h-10 w-1/3 rounded-[20px]" />
 			</div>
 		);
 	}
@@ -123,29 +157,39 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 			aria-label={channel.name}
 			className="bg-card flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl"
 		>
-			<header className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
-				<div className="min-w-0">
-					<h2 className="truncate text-sm font-semibold">{channel.name}</h2>
+			<header className="flex h-14 shrink-0 items-center gap-3 px-4">
+				<ChannelAvatar channel={channel} />
+				<div className="min-w-0 flex-1">
+					<h2 className="truncate text-[15px] leading-tight font-bold">
+						{channel.name}
+					</h2>
 					<p className="text-muted-foreground truncate text-xs">
 						{channel.kind === "global"
 							? "Every Titan server and titan.tf"
 							: `${channel.players}/${channel.slots} playing${channel.map ? ` · ${channel.map}` : ""}`}
 					</p>
 				</div>
-				{feed.pollFailed ? (
-					<span
-						className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs"
-						role="status"
-					>
-						<WifiOffIcon className="size-3.5" />
-						Reconnecting…
-					</span>
+				{feed.open.data ? (
+					<ChannelPlayersButton players={feed.open.data.players} />
 				) : null}
 			</header>
+			{feed.pollFailed ? (
+				<p
+					className="bg-tint text-muted-foreground flex shrink-0 items-center justify-center gap-1.5 py-1 text-xs"
+					role="status"
+				>
+					<WifiOffIcon className="size-3.5" />
+					Reconnecting…
+				</p>
+			) : null}
 			{body}
 			{feed.ready ? (
 				<Composer
 					channel={channel.id}
+					onFailed={(message) => {
+						atBottom.current = true;
+						setFailed((prev) => [...prev, message]);
+					}}
 					onSent={({ emotes, item }) => {
 						atBottom.current = true;
 						feed.appendOwn(item, emotes);
@@ -156,6 +200,11 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 	);
 }
 
+/**
+ * Channels like the website's list: round avatar, name, newest line and its
+ * time. Below 1000 px wide it is a 72 px rail of avatars (names stay the
+ * buttons' accessible names and tooltips).
+ */
 function ChannelList({
 	channels,
 	onSelect,
@@ -168,27 +217,34 @@ function ChannelList({
 	return (
 		<nav
 			aria-label="Chat channels"
-			className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto"
+			className="flex w-[72px] shrink-0 flex-col items-center gap-1 overflow-y-auto min-[1000px]:w-[280px] min-[1000px]:items-stretch"
 		>
 			{channels.map((c) => (
 				<button
 					aria-current={c.id === selected ? "true" : undefined}
 					className={cn(
-						"flex items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors",
-						c.id === selected ? "bg-accent" : "hover:bg-accent/60"
+						"focus-visible:ring-ring flex shrink-0 items-center gap-3 rounded-2xl text-left transition-colors outline-none focus-visible:ring-2",
+						"size-14 justify-center min-[1000px]:h-auto min-[1000px]:w-full min-[1000px]:justify-start min-[1000px]:px-3 min-[1000px]:py-2.5",
+						c.id === selected ? "bg-tint" : "hover:bg-tint"
 					)}
 					key={c.id}
 					onClick={() => onSelect(c.id)}
+					title={c.name}
 					type="button"
 				>
-					{c.kind === "global" ? (
-						<GlobeIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-					) : (
-						<ServerIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-					)}
-					<span className="min-w-0">
-						<span className="block truncate text-sm font-medium">{c.name}</span>
-						<span className="text-muted-foreground block truncate text-xs">
+					<ChannelAvatar channel={c} />
+					<span className="max-[999px]:sr-only min-w-0 flex-1">
+						<span className="flex items-baseline justify-between gap-2">
+							<span className="truncate text-[15px] font-semibold">
+								{c.name}
+							</span>
+							{c.last ? (
+								<span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+									{shortAgo(c.last.at)}
+								</span>
+							) : null}
+						</span>
+						<span className="text-muted-foreground block truncate text-sm">
 							{channelPreview(c)}
 						</span>
 					</span>

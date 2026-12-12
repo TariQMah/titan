@@ -9,7 +9,7 @@ export const CHAT_MAX = 500;
 export const POLL_MS = 3000;
 /** Poll interval while it is hidden or minimised. */
 export const HIDDEN_POLL_MS = 60_000;
-/** Lines closer than this from one author share one header. */
+/** Lines closer than this from one author share one group (the website's GROUP_GAP_MS). */
 const GROUP_MS = 5 * 60_000;
 
 /** `:name:` tokens, the same pattern as the website's chat. */
@@ -66,19 +66,72 @@ export function unseen(items: ChatMessage[], seen: Set<string>): ChatMessage[] {
 	return fresh;
 }
 
-/** True when `item` starts a new group (another author or a long gap). */
-export function startsGroup(
-	item: ChatMessage,
-	previous: ChatMessage | undefined
-): boolean {
-	if (!previous || previous.author.steamId !== item.author.steamId) {
-		return true;
-	}
+/** Consecutive messages of one author, shown as one group of bubbles. */
+export interface MessageGroup {
+	author: ChatMessage["author"];
+	id: string;
+	items: ChatMessage[];
+	/** The player's own messages sit on the right, everyone else's on the left. */
+	own: boolean;
+}
+
+/** Where a bubble sits in its group (its corners follow). */
+export type BubblePosition = "single" | "first" | "middle" | "last";
+
+/** Same author, written from the same place, close enough in time. */
+function continues(prev: ChatMessage, next: ChatMessage): boolean {
 	return (
-		new Date(item.createdAt).getTime() -
-			new Date(previous.createdAt).getTime() >
-		GROUP_MS
+		prev.author.steamId === next.author.steamId &&
+		prev.serverName === next.serverName &&
+		prev.web === next.web &&
+		Date.parse(next.createdAt) - Date.parse(prev.createdAt) <= GROUP_MS
 	);
+}
+
+/**
+ * Groups consecutive messages by one author the way the website's chat does
+ * (apps/web/src/components/chat/message-groups.ts): split where the place
+ * they were written from changes or after a pause of five minutes.
+ */
+export function groupMessages(items: readonly ChatMessage[]): MessageGroup[] {
+	const groups: MessageGroup[] = [];
+	for (const item of items) {
+		const last = groups.at(-1);
+		const prev = last?.items.at(-1);
+		if (last && prev && continues(prev, item)) {
+			last.items.push(item);
+		} else {
+			groups.push({
+				author: item.author,
+				id: item.id,
+				items: [item],
+				own: item.mine,
+			});
+		}
+	}
+	return groups;
+}
+
+export function bubblePosition(index: number, count: number): BubblePosition {
+	if (count <= 1) {
+		return "single";
+	}
+	if (index === 0) {
+		return "first";
+	}
+	return index === count - 1 ? "last" : "middle";
+}
+
+/** Where a message was written: the server (in Global) and/or the website. */
+export function originText(item: ChatMessage, showServer: boolean): string {
+	const parts: string[] = [];
+	if (showServer && item.serverName) {
+		parts.push(item.serverName);
+	}
+	if (item.web) {
+		parts.push("Web");
+	}
+	return parts.join(" · ");
 }
 
 /** A random UUID v4 for the Idempotency-Key of one message. */

@@ -83,6 +83,54 @@ test.describe("chat", () => {
 		await expect(log.getByText("on my way, launching now")).toHaveCount(0);
 	});
 
+	test("a message that fails to send stays, faded, with Retry", async ({
+		page,
+	}) => {
+		await open(page, "chat", ["signed-in", "chat-send-fails"]);
+		const box = page.getByRole("textbox", { name: "Message" });
+		await box.fill("does this go through");
+		await box.press("Enter");
+		const log = page.getByRole("log", { name: "Global messages" });
+		const retry = log.getByRole("button", { name: "Not sent. Retry" });
+		await expect(retry).toBeVisible();
+		await expect(box).toHaveValue("");
+		await retry.click();
+		await expect(retry).toHaveCount(0);
+		await expect(log.getByText("does this go through")).toHaveCount(1);
+	});
+
+	test("a lost connection shows Reconnecting on the thread", async ({
+		page,
+	}) => {
+		await open(page, "chat", ["signed-in", "chat-offline"]);
+		await expect(page.getByRole("status")).toContainText("Reconnecting", {
+			timeout: 10_000,
+		});
+	});
+
+	test("the header counts who is in the channel", async ({ page }) => {
+		await open(page, "chat", ["signed-in"]);
+		await page
+			.getByRole("navigation", { name: "Chat channels" })
+			.getByRole("button", { name: /Titan US #1/u })
+			.click();
+		await page
+			.getByRole("button", { name: "Players in this channel: 2" })
+			.click();
+		await expect(page.getByText("In this channel")).toBeVisible();
+	});
+
+	test("below 1000 px the channel list is a 72 px rail", async ({ page }) => {
+		await open(page, "chat", ["signed-in"]);
+		const nav = page.getByRole("navigation", { name: "Chat channels" });
+		await expect(nav).toBeVisible();
+		expect((await nav.boundingBox())?.width).toBe(72);
+		await page.setViewportSize({ height: 760, width: 1180 });
+		await expect
+			.poll(async () => (await nav.boundingBox())?.width)
+			.toBe(280);
+	});
+
 	test("channels that fail to load show an error with a retry", async ({
 		page,
 	}) => {
