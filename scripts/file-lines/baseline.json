@@ -36,7 +36,7 @@
   "docs/game/ARCHITECTURE.md": 2640,
   "game/tf/addons/sourcemod/scripting/titan-api/outbox.sp": 750,
   "game/tf/addons/sourcemod/scripting/titan-api/sync.sp": 1062,
-  "packages/auth/src/plugins/steam.ts": 743,
+  "packages/auth/src/plugins/steam.ts": 597,
   "packages/db/src/models/core.ts": 764,
   "packages/db/src/models/servers.ts": 565,
   "packages/db/src/models/workshop.ts": 609,
