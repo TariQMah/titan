@@ -112,7 +112,8 @@ impl AppError {
                     || e.is_request()
                     || e.is_body()
                     || e.is_decode()
-                    || e.status().is_some_and(|s| s.is_server_error() || s.as_u16() == 429)
+                    || e.status()
+                        .is_some_and(|s| s.is_server_error() || s.as_u16() == 429)
             }
             Self::Api { status, .. } => *status >= 500 || *status == 408 || *status == 429,
             Self::Checksum { .. } => true,
@@ -161,13 +162,26 @@ mod tests {
             code: "UNAUTHORIZED".into(),
             message: "Sign in required".into(),
         };
-        assert_eq!(serde_json::to_value(api).expect("serialize")["code"], "UNAUTHORIZED");
+        assert_eq!(
+            serde_json::to_value(api).expect("serialize")["code"],
+            "UNAUTHORIZED"
+        );
     }
 
     #[test]
     fn retryable_classification() {
-        assert!(AppError::Api { status: 503, code: "X".into(), message: String::new() }.is_retryable());
-        assert!(!AppError::Api { status: 404, code: "X".into(), message: String::new() }.is_retryable());
+        assert!(AppError::Api {
+            status: 503,
+            code: "X".into(),
+            message: String::new()
+        }
+        .is_retryable());
+        assert!(!AppError::Api {
+            status: 404,
+            code: "X".into(),
+            message: String::new()
+        }
+        .is_retryable());
         assert!(AppError::Checksum { path: "a".into() }.is_retryable());
         assert!(!AppError::Cancelled.is_retryable());
     }

@@ -53,7 +53,8 @@ fn endpoint() -> Option<&'static str> {
 }
 
 fn updater<R: Runtime>(app: &AppHandle<R>) -> AppResult<tauri_plugin_updater::Updater> {
-    let key = pubkey().ok_or_else(|| AppError::Updater("updates are not configured for this build".into()))?;
+    let key = pubkey()
+        .ok_or_else(|| AppError::Updater("updates are not configured for this build".into()))?;
     let mut builder = app.updater_builder().pubkey(key);
     if let Some(endpoint) = endpoint() {
         let url = url::Url::parse(endpoint).map_err(|e| AppError::Updater(e.to_string()))?;
@@ -61,25 +62,40 @@ fn updater<R: Runtime>(app: &AppHandle<R>) -> AppResult<tauri_plugin_updater::Up
             .endpoints(vec![url])
             .map_err(|e| AppError::Updater(e.to_string()))?;
     }
-    builder.build().map_err(|e| AppError::Updater(e.to_string()))
+    builder
+        .build()
+        .map_err(|e| AppError::Updater(e.to_string()))
 }
 
 /// Where the update flow is. Serialized flat into [`UpdateStatus`] with a
 /// `phase` field (`idle`, `checking`, `upToDate`, `downloading`, `ready`,
 /// `error`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(tag = "phase", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "phase",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Phase {
     /// Not checked yet in this run.
     #[default]
     Idle,
     Checking,
     UpToDate,
-    Downloading { version: String, downloaded: u64, total: Option<u64> },
+    Downloading {
+        version: String,
+        downloaded: u64,
+        total: Option<u64>,
+    },
     /// Downloaded and verified; a restart installs it.
-    Ready { version: String, notes: Option<String> },
+    Ready {
+        version: String,
+        notes: Option<String>,
+    },
     /// The last check or download failed; the next check retries.
-    Error { message: String },
+    Error {
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -173,7 +189,10 @@ async fn check_and_download<R: Runtime>(app: &AppHandle<R>) -> Phase {
         .await;
     match result {
         Ok(bytes) => {
-            log::info!("update {version} downloaded and verified ({} bytes)", bytes.len());
+            log::info!(
+                "update {version} downloaded and verified ({} bytes)",
+                bytes.len()
+            );
             let notes = update.body.clone();
             if let Ok(mut ready) = slot.ready.lock() {
                 *ready = Some(Ready { update, bytes });
@@ -187,7 +206,11 @@ async fn check_and_download<R: Runtime>(app: &AppHandle<R>) -> Phase {
 }
 
 fn downloading(version: &str, downloaded: u64, total: Option<u64>) -> Phase {
-    Phase::Downloading { version: version.to_owned(), downloaded, total }
+    Phase::Downloading {
+        version: version.to_owned(),
+        downloaded,
+        total,
+    }
 }
 
 fn fail<R: Runtime>(app: &AppHandle<R>, step: &str, message: String) -> Phase {
@@ -206,7 +229,9 @@ fn start_check<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         check_and_download(&app).await;
-        app.state::<UpdaterSlot>().busy.store(false, Ordering::Release);
+        app.state::<UpdaterSlot>()
+            .busy
+            .store(false, Ordering::Release);
     });
 }
 
@@ -277,7 +302,10 @@ mod tests {
         assert_eq!(non_empty(Some("")), None);
         assert_eq!(non_empty(Some("  \n")), None);
         assert_eq!(non_empty(None), None);
-        assert_eq!(non_empty(Some(" https://x/latest.json ")), Some("https://x/latest.json"));
+        assert_eq!(
+            non_empty(Some(" https://x/latest.json ")),
+            Some("https://x/latest.json")
+        );
     }
 
     fn json_of(phase: Phase) -> serde_json::Value {
@@ -307,7 +335,10 @@ mod tests {
             })
         );
         assert_eq!(
-            json_of(Phase::Ready { version: "0.1.1".into(), notes: None }),
+            json_of(Phase::Ready {
+                version: "0.1.1".into(),
+                notes: None
+            }),
             json!({
                 "configured": true,
                 "currentVersion": "0.1.0",
@@ -316,7 +347,12 @@ mod tests {
                 "notes": null
             })
         );
-        assert_eq!(json_of(Phase::Error { message: "offline".into() })["message"], "offline");
+        assert_eq!(
+            json_of(Phase::Error {
+                message: "offline".into()
+            })["message"],
+            "offline"
+        );
     }
 
     #[test]

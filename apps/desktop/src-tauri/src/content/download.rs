@@ -40,9 +40,12 @@ fn saturating_sub(counter: &AtomicU64, n: u64) {
     // CAS loop (not `fetch_update`, deprecated in newer toolchains for
     // `try_update`, which is above the MSRV).
     let mut current = counter.load(Ordering::Relaxed);
-    while let Err(actual) =
-        counter.compare_exchange_weak(current, current.saturating_sub(n), Ordering::Relaxed, Ordering::Relaxed)
-    {
+    while let Err(actual) = counter.compare_exchange_weak(
+        current,
+        current.saturating_sub(n),
+        Ordering::Relaxed,
+        Ordering::Relaxed,
+    ) {
         current = actual;
     }
 }
@@ -102,7 +105,10 @@ pub async fn hash_file(path: PathBuf) -> AppResult<(String, u64)> {
 }
 
 fn part_path(dest: &Path) -> PathBuf {
-    let mut name = dest.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    let mut name = dest
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
     name.push(".part");
     dest.with_file_name(name)
 }
@@ -127,21 +133,36 @@ pub async fn download_file(
                 counters.files.fetch_add(1, Ordering::Relaxed);
                 return Ok(());
             }
-            Err(e @ AppError::Checksum { .. }) if checksum_failures + 1 >= MAX_CHECKSUM_ATTEMPTS => {
-                return Err(if cancel.is_cancelled() { AppError::Cancelled } else { e });
+            Err(e @ AppError::Checksum { .. })
+                if checksum_failures + 1 >= MAX_CHECKSUM_ATTEMPTS =>
+            {
+                return Err(if cancel.is_cancelled() {
+                    AppError::Cancelled
+                } else {
+                    e
+                });
             }
             Err(e) if e.is_retryable() && attempt < MAX_ATTEMPTS && !cancel.is_cancelled() => {
                 if matches!(e, AppError::Checksum { .. }) {
                     checksum_failures += 1;
                 }
                 let delay = backoff(attempt, file.size ^ u64::from(attempt));
-                log::warn!("{} failed (attempt {attempt}/{MAX_ATTEMPTS}): {e}; retrying in {delay:?}", file.path);
+                log::warn!(
+                    "{} failed (attempt {attempt}/{MAX_ATTEMPTS}): {e}; retrying in {delay:?}",
+                    file.path
+                );
                 tokio::select! {
                     () = tokio::time::sleep(delay) => {}
                     () = cancel.cancelled() => return Err(AppError::Cancelled),
                 }
             }
-            Err(e) => return Err(if cancel.is_cancelled() { AppError::Cancelled } else { e }),
+            Err(e) => {
+                return Err(if cancel.is_cancelled() {
+                    AppError::Cancelled
+                } else {
+                    e
+                })
+            }
         }
     }
 }
@@ -171,22 +192,23 @@ async fn try_download(
     };
     if offset > 0 {
         let part_clone = part.clone();
-        let (prefix_hasher, read) = tokio::task::spawn_blocking(move || -> std::io::Result<(Sha256, u64)> {
-            let mut f = std::fs::File::open(&part_clone)?;
-            let mut h = Sha256::new();
-            let mut buf = vec![0u8; HASH_BUFFER];
-            let mut total = 0u64;
-            loop {
-                let n = f.read(&mut buf)?;
-                if n == 0 {
-                    break;
+        let (prefix_hasher, read) =
+            tokio::task::spawn_blocking(move || -> std::io::Result<(Sha256, u64)> {
+                let mut f = std::fs::File::open(&part_clone)?;
+                let mut h = Sha256::new();
+                let mut buf = vec![0u8; HASH_BUFFER];
+                let mut total = 0u64;
+                loop {
+                    let n = f.read(&mut buf)?;
+                    if n == 0 {
+                        break;
+                    }
+                    h.update(&buf[..n]);
+                    total += n as u64;
                 }
-                h.update(&buf[..n]);
-                total += n as u64;
-            }
-            Ok((h, total))
-        })
-        .await??;
+                Ok((h, total))
+            })
+            .await??;
         hasher = prefix_hasher;
         offset = read;
     }
@@ -203,7 +225,9 @@ async fn try_download(
                 request = request.header(RANGE, format!("bytes={offset}-"));
             }
             if fresh {
-                request = request.header(CACHE_CONTROL, "no-cache").header(PRAGMA, "no-cache");
+                request = request
+                    .header(CACHE_CONTROL, "no-cache")
+                    .header(PRAGMA, "no-cache");
             }
             let response = tokio::select! {
                 r = request.send() => r?,
@@ -211,7 +235,9 @@ async fn try_download(
             };
             if response.status() == StatusCode::RANGE_NOT_SATISFIABLE {
                 tokio::fs::remove_file(&part).await?;
-                return Err(AppError::Checksum { path: file.path.clone() });
+                return Err(AppError::Checksum {
+                    path: file.path.clone(),
+                });
             }
             let response = api::check(response).await?;
             let resumed = offset > 0 && response.status() == StatusCode::PARTIAL_CONTENT;
@@ -246,7 +272,9 @@ async fn try_download(
                 if written > file.size {
                     drop(out);
                     tokio::fs::remove_file(&part).await?;
-                    return Err(AppError::Checksum { path: file.path.clone() });
+                    return Err(AppError::Checksum {
+                        path: file.path.clone(),
+                    });
                 }
                 out.write_all(&chunk).await?;
                 hasher.update(&chunk);
@@ -257,10 +285,15 @@ async fn try_download(
             out.sync_all().await?;
         }
         let digest = hex::encode(hasher.finalize());
-        let size = tokio::fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
+        let size = tokio::fs::metadata(&part)
+            .await
+            .map(|m| m.len())
+            .unwrap_or(0);
         if size != file.size || digest != file.sha256 {
             tokio::fs::remove_file(&part).await?;
-            return Err(AppError::Checksum { path: file.path.clone() });
+            return Err(AppError::Checksum {
+                path: file.path.clone(),
+            });
         }
         // Antivirus scanners briefly lock freshly written files on Windows.
         fsutil::rename_retry_async(&part, dest).await?;
@@ -298,7 +331,10 @@ mod tests {
         let path = dir.path().join("a.txt");
         std::fs::write(&path, "hello").expect("write");
         let (sha, size) = hash_file_blocking(&path).expect("hash");
-        assert_eq!(sha, "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
+        assert_eq!(
+            sha,
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
         assert_eq!(size, 5);
         assert_eq!(part_path(&path), dir.path().join("a.txt.part"));
     }
@@ -329,14 +365,21 @@ mod tests {
     /// Minimal HTTP/1.1 test server.
     async fn serve(body: &'static [u8], mode: Mode) -> Served {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
         let addr = listener.local_addr().expect("addr");
         let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let requests = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let (counter, log) = (std::sync::Arc::clone(&hits), std::sync::Arc::clone(&requests));
+        let (counter, log) = (
+            std::sync::Arc::clone(&hits),
+            std::sync::Arc::clone(&requests),
+        );
         tokio::spawn(async move {
             loop {
-                let Ok((mut socket, _)) = listener.accept().await else { return };
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    return;
+                };
                 let n = counter.fetch_add(1, Ordering::SeqCst);
                 let mut buf = vec![0u8; 4096];
                 let read = socket.read(&mut buf).await.unwrap_or(0);
@@ -348,7 +391,10 @@ mod tests {
                     .and_then(|r| r.trim().trim_end_matches('-').parse::<usize>().ok())
                     .unwrap_or(0);
                 let head = |status: &str, len: usize| {
-                    format!("HTTP/1.1 {status}\r\ncontent-length: {len}\r\nconnection: close\r\n\r\n").into_bytes()
+                    format!(
+                        "HTTP/1.1 {status}\r\ncontent-length: {len}\r\nconnection: close\r\n\r\n"
+                    )
+                    .into_bytes()
                 };
                 match mode {
                     Mode::Normal { fail_first: true } if n == 0 => {
@@ -357,7 +403,11 @@ mod tests {
                             .await;
                     }
                     Mode::Normal { .. } => {
-                        let (status, part) = if start > 0 { ("206 Partial Content", &body[start..]) } else { ("200 OK", body) };
+                        let (status, part) = if start > 0 {
+                            ("206 Partial Content", &body[start..])
+                        } else {
+                            ("200 OK", body)
+                        };
                         let mut out = head(status, part.len());
                         out.extend_from_slice(part);
                         let _ = socket.write_all(&out).await;
@@ -411,17 +461,35 @@ mod tests {
         let dest = partial_dest(dir.path());
         let counters = Counters::default();
         let file = manifest_file(server.url.clone(), BODY);
-        download_file(&reqwest::Client::new(), &file, &dest, &counters, &CancellationToken::new())
-            .await
-            .expect("download");
+        download_file(
+            &reqwest::Client::new(),
+            &file,
+            &dest,
+            &counters,
+            &CancellationToken::new(),
+        )
+        .await
+        .expect("download");
         assert_eq!(std::fs::read(&dest).expect("read"), BODY);
         assert!(!part_path(&dest).exists());
-        assert_eq!(server.hits.load(Ordering::SeqCst), 2, "one 500, then one ranged request");
+        assert_eq!(
+            server.hits.load(Ordering::SeqCst),
+            2,
+            "one 500, then one ranged request"
+        );
         // The retry really resumed: it asked for the remaining bytes only.
-        assert!(server.request(1).contains("range: bytes=10-"), "{}", server.request(1));
+        assert!(
+            server.request(1).contains("range: bytes=10-"),
+            "{}",
+            server.request(1)
+        );
         assert_eq!(counters.bytes.load(Ordering::Relaxed), BODY.len() as u64);
         assert_eq!(counters.resumed.load(Ordering::Relaxed), 10);
-        assert_eq!(counters.fetched(), BODY.len() as u64 - 10, "speed excludes resumed bytes");
+        assert_eq!(
+            counters.fetched(),
+            BODY.len() as u64 - 10,
+            "speed excludes resumed bytes"
+        );
         assert_eq!(counters.files.load(Ordering::Relaxed), 1);
     }
 
@@ -432,9 +500,15 @@ mod tests {
         let dest = partial_dest(dir.path());
         let counters = Counters::default();
         let file = manifest_file(server.url.clone(), BODY);
-        download_file(&reqwest::Client::new(), &file, &dest, &counters, &CancellationToken::new())
-            .await
-            .expect("download");
+        download_file(
+            &reqwest::Client::new(),
+            &file,
+            &dest,
+            &counters,
+            &CancellationToken::new(),
+        )
+        .await
+        .expect("download");
         assert_eq!(std::fs::read(&dest).expect("read"), BODY);
         assert!(server.request(0).contains("range: bytes=10-"));
         assert_eq!(counters.bytes.load(Ordering::Relaxed), BODY.len() as u64);
@@ -451,14 +525,32 @@ mod tests {
         let mut file = manifest_file(server.url.clone(), SERVED);
         file.sha256 = "0".repeat(64);
         let counters = Counters::default();
-        let result = download_file(&reqwest::Client::new(), &file, &dest, &counters, &CancellationToken::new()).await;
+        let result = download_file(
+            &reqwest::Client::new(),
+            &file,
+            &dest,
+            &counters,
+            &CancellationToken::new(),
+        )
+        .await;
         assert!(matches!(result, Err(AppError::Checksum { .. })));
         assert!(!dest.exists());
         assert!(!part_path(&dest).exists());
-        assert_eq!(server.hits.load(Ordering::SeqCst), MAX_CHECKSUM_ATTEMPTS as usize);
+        assert_eq!(
+            server.hits.load(Ordering::SeqCst),
+            MAX_CHECKSUM_ATTEMPTS as usize
+        );
         assert!(!server.request(0).contains("cache-control"));
-        assert!(server.request(1).contains("cache-control: no-cache"), "{}", server.request(1));
-        assert_eq!(counters.bytes.load(Ordering::Relaxed), 0, "failed bytes are rolled back");
+        assert!(
+            server.request(1).contains("cache-control: no-cache"),
+            "{}",
+            server.request(1)
+        );
+        assert_eq!(
+            counters.bytes.load(Ordering::Relaxed),
+            0,
+            "failed bytes are rolled back"
+        );
     }
 
     #[tokio::test]
@@ -467,7 +559,14 @@ mod tests {
         token.cancel();
         let dir = tempfile::tempdir().expect("tempdir");
         let file = manifest_file("http://127.0.0.1:9/never".into(), b"abc");
-        let result = download_file(&reqwest::Client::new(), &file, &dir.path().join("a"), &Counters::default(), &token).await;
+        let result = download_file(
+            &reqwest::Client::new(),
+            &file,
+            &dir.path().join("a"),
+            &Counters::default(),
+            &token,
+        )
+        .await;
         assert!(matches!(result, Err(AppError::Cancelled)));
     }
 
@@ -480,21 +579,35 @@ mod tests {
         let counters = std::sync::Arc::new(Counters::default());
         let token = CancellationToken::new();
         let task = {
-            let (counters, token, dest) = (std::sync::Arc::clone(&counters), token.clone(), dest.clone());
+            let (counters, token, dest) = (
+                std::sync::Arc::clone(&counters),
+                token.clone(),
+                dest.clone(),
+            );
             tokio::spawn(async move {
                 download_file(&reqwest::Client::new(), &file, &dest, &counters, &token).await
             })
         };
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while counters.bytes.load(Ordering::Relaxed) < 8 {
-            assert!(std::time::Instant::now() < deadline, "first chunk never arrived");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "first chunk never arrived"
+            );
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         token.cancel();
         let result = task.await.expect("join");
         assert!(matches!(result, Err(AppError::Cancelled)), "{result:?}");
-        assert_eq!(std::fs::read(part_path(&dest)).expect("part kept"), &BODY[..8]);
+        assert_eq!(
+            std::fs::read(part_path(&dest)).expect("part kept"),
+            &BODY[..8]
+        );
         assert!(!dest.exists());
-        assert_eq!(counters.bytes.load(Ordering::Relaxed), 8, "partial bytes stay counted");
+        assert_eq!(
+            counters.bytes.load(Ordering::Relaxed),
+            8,
+            "partial bytes stay counted"
+        );
     }
 }

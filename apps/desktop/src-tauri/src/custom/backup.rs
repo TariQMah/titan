@@ -65,7 +65,10 @@ fn collect(tf_dir: &Path, include_titan: bool) -> Vec<(PathBuf, String)> {
             .filter_entry(|e| {
                 include_titan
                     || e.depth() != 1
-                    || !e.file_name().to_string_lossy().starts_with(crate::content::manifest::PACK_PREFIX)
+                    || !e
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with(crate::content::manifest::PACK_PREFIX)
             })
             .filter_map(Result::ok)
         {
@@ -116,7 +119,11 @@ fn write_zip(
         };
         let options = SimpleFileOptions::default()
             .compression_method(method)
-            .large_file(std::fs::metadata(path).map(|m| m.len() >= u64::from(u32::MAX)).unwrap_or(false));
+            .large_file(
+                std::fs::metadata(path)
+                    .map(|m| m.len() >= u64::from(u32::MAX))
+                    .unwrap_or(false),
+            );
         zip.start_file(name.as_str(), options)?;
         std::io::copy(&mut BufReader::new(File::open(path)?), &mut zip)?;
         if i % 25 == 0 {
@@ -141,7 +148,13 @@ pub async fn backup_custom_folder(
     let tf2 = state.tf2().await?;
     let _guard = state.begin_job(crate::state::JOB_BACKUP)?;
     let dest = match dest {
-        Some(path) if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) => path,
+        Some(path)
+            if path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("zip")) =>
+        {
+            path
+        }
         Some(_) => return Err(AppError::invalid("backup file must end with .zip")),
         None => backups_dir(&app)?.join(format!("custom-{}.zip", now_secs())),
     };
@@ -189,7 +202,9 @@ pub async fn list_backups(app: AppHandle) -> AppResult<Vec<BackupInfo>> {
         if !name.ends_with(".zip") {
             continue;
         }
-        let Ok(meta) = entry.metadata().await else { continue };
+        let Ok(meta) = entry.metadata().await else {
+            continue;
+        };
         out.push(BackupInfo {
             path: entry.path(),
             name,
@@ -242,7 +257,11 @@ impl Drop for DirGuard {
 fn unique_dir(root: &Path, ts: u64) -> AppResult<PathBuf> {
     std::fs::create_dir_all(root)?;
     for n in 0..1000 {
-        let name = if n == 0 { ts.to_string() } else { format!("{ts}-{n}") };
+        let name = if n == 0 {
+            ts.to_string()
+        } else {
+            format!("{ts}-{n}")
+        };
         let path = root.join(name);
         match std::fs::create_dir(&path) {
             Ok(()) => return Ok(path),
@@ -287,7 +306,10 @@ fn entry_components<R: std::io::Read>(file: &zip::read::ZipFile<'_, R>) -> Optio
         }
         out.push(part.to_owned());
     }
-    let top_ok = matches!(out.first().map(String::as_str), Some(CUSTOM_DIR | DISABLED_DIR));
+    let top_ok = matches!(
+        out.first().map(String::as_str),
+        Some(CUSTOM_DIR | DISABLED_DIR)
+    );
     top_ok.then_some(out)
 }
 
@@ -305,17 +327,22 @@ struct Validated {
     packs: std::collections::HashSet<String>,
 }
 
-fn validate_archive<R: std::io::Read + std::io::Seek>(archive: &mut zip::ZipArchive<R>) -> AppResult<Validated> {
+fn validate_archive<R: std::io::Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+) -> AppResult<Validated> {
     if archive.len() > MAX_ENTRIES {
-        return Err(AppError::invalid(format!("backup has more than {MAX_ENTRIES} entries")));
+        return Err(AppError::invalid(format!(
+            "backup has more than {MAX_ENTRIES} entries"
+        )));
     }
     let marker: Marker = {
-        let file = archive
-            .by_name(MARKER)
-            .map_err(|_| AppError::invalid("not a Titan Desktop backup (titan-backup.json is missing)"))?;
+        let file = archive.by_name(MARKER).map_err(|_| {
+            AppError::invalid("not a Titan Desktop backup (titan-backup.json is missing)")
+        })?;
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_MARKER_BYTES), &mut bytes)?;
-        serde_json::from_slice(&bytes).map_err(|_| AppError::invalid("titan-backup.json is invalid"))?
+        serde_json::from_slice(&bytes)
+            .map_err(|_| AppError::invalid("titan-backup.json is invalid"))?
     };
     if marker.app != "titan-desktop" {
         return Err(AppError::invalid("not a Titan Desktop backup"));
@@ -330,7 +357,8 @@ fn validate_archive<R: std::io::Read + std::io::Seek>(archive: &mut zip::ZipArch
         }
         // Directory entries are checked too: nothing outside custom/ and
         // custom_disabled/ is accepted.
-        let parts = entry_components(&file).ok_or_else(|| AppError::UnsafePath(entry_name(&file)))?;
+        let parts =
+            entry_components(&file).ok_or_else(|| AppError::UnsafePath(entry_name(&file)))?;
         if let Some(pack) = parts.get(1).and_then(|p| titan_pack_dir(p)) {
             packs.insert(pack);
         }
@@ -381,12 +409,17 @@ fn apply_moves(moves: &[(PathBuf, PathBuf)]) -> Result<(), (AppError, bool)> {
 
 /// Deletes all but the newest `keep` folders in `root`.
 fn prune_old_dirs(root: &Path, keep: usize) {
-    let Ok(read) = std::fs::read_dir(root) else { return };
+    let Ok(read) = std::fs::read_dir(root) else {
+        return;
+    };
     let mut dirs: Vec<(SystemTime, PathBuf)> = read
         .filter_map(Result::ok)
         .filter(|e| e.path().is_dir())
         .map(|e| {
-            let modified = e.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH);
+            let modified = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(UNIX_EPOCH);
             (modified, e.path())
         })
         .collect();
@@ -408,7 +441,11 @@ fn prune_old_dirs(root: &Path, keep: usize) {
 ///
 /// The replaced folders are kept in `tf/titan_staging/pre-restore/<ts>` (the
 /// newest few are retained).
-fn restore_blocking(tf2: &Tf2Install, zip_path: &Path, progress: impl Fn(u64, u64)) -> AppResult<RestoreReport> {
+fn restore_blocking(
+    tf2: &Tf2Install,
+    zip_path: &Path,
+    progress: impl Fn(u64, u64),
+) -> AppResult<RestoreReport> {
     let mut archive = zip::ZipArchive::new(BufReader::new(File::open(zip_path)?))?;
     let validated = validate_archive(&mut archive)?;
     std::fs::create_dir_all(tf2.staging_dir())?;
@@ -431,11 +468,14 @@ fn restore_blocking(tf2: &Tf2Install, zip_path: &Path, progress: impl Fn(u64, u6
         if is_marker(&file) {
             continue;
         }
-        let parts = entry_components(&file).ok_or_else(|| AppError::UnsafePath(entry_name(&file)))?;
+        let parts =
+            entry_components(&file).ok_or_else(|| AppError::UnsafePath(entry_name(&file)))?;
         if is_pack_state(&parts) {
             continue;
         }
-        let out = parts.iter().fold(staging.path.clone(), |acc, p| acc.join(p));
+        let out = parts
+            .iter()
+            .fold(staging.path.clone(), |acc, p| acc.join(p));
         if file.is_dir() {
             std::fs::create_dir_all(&out)?;
             continue;
@@ -448,13 +488,19 @@ fn restore_blocking(tf2: &Tf2Install, zip_path: &Path, progress: impl Fn(u64, u6
         // (InvalidData); both mean the entry lies about its size.
         let declared = file.size();
         let mut writer = BufWriter::new(File::create(&out)?);
-        let copied = match std::io::copy(&mut std::io::Read::take(&mut file, declared.saturating_add(1)), &mut writer) {
+        let copied = match std::io::copy(
+            &mut std::io::Read::take(&mut file, declared.saturating_add(1)),
+            &mut writer,
+        ) {
             Ok(copied) => copied,
             Err(e) if e.kind() == std::io::ErrorKind::InvalidData => u64::MAX,
             Err(e) => return Err(e.into()),
         };
         if copied != declared {
-            return Err(AppError::invalid(format!("{} does not match its declared size", entry_name(&file))));
+            return Err(AppError::invalid(format!(
+                "{} does not match its declared size",
+                entry_name(&file)
+            )));
         }
         written += copied;
         if written > validated.total_size {
@@ -472,10 +518,13 @@ fn restore_blocking(tf2: &Tf2Install, zip_path: &Path, progress: impl Fn(u64, u6
     // Keep installed Titan packs (backups skip them by default): move them
     // into the restored tree so they stay installed.
     for top in [CUSTOM_DIR, DISABLED_DIR] {
-        let Ok(read) = std::fs::read_dir(tf2.tf_dir.join(top)) else { continue };
+        let Ok(read) = std::fs::read_dir(tf2.tf_dir.join(top)) else {
+            continue;
+        };
         for entry in read.filter_map(Result::ok) {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let carry = entry.path().is_dir() && titan_pack_dir(&name).is_some_and(|p| !validated.packs.contains(&p));
+            let carry = entry.path().is_dir()
+                && titan_pack_dir(&name).is_some_and(|p| !validated.packs.contains(&p));
             if carry {
                 std::fs::create_dir_all(staging.path.join(top))?;
                 moves.push((entry.path(), staging.path.join(top).join(&name)));
@@ -497,7 +546,9 @@ fn restore_blocking(tf2: &Tf2Install, zip_path: &Path, progress: impl Fn(u64, u6
     if let Err((e, rolled_back)) = apply_moves(&moves) {
         let _ = std::fs::remove_dir(&previous);
         if rolled_back {
-            return Err(AppError::invalid(format!("restore failed, nothing was changed: {e}")));
+            return Err(AppError::invalid(format!(
+                "restore failed, nothing was changed: {e}"
+            )));
         }
         staging.armed = false;
         return Err(AppError::invalid(format!(
@@ -520,7 +571,11 @@ fn restore_blocking(tf2: &Tf2Install, zip_path: &Path, progress: impl Fn(u64, u6
 }
 
 #[tauri::command]
-pub async fn restore_custom_backup(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -> AppResult<RestoreReport> {
+pub async fn restore_custom_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+) -> AppResult<RestoreReport> {
     let tf2 = state.tf2().await?;
     let _guard = state.begin_job(crate::state::JOB_BACKUP)?;
     let emitter = app.clone();
@@ -570,10 +625,13 @@ mod tests {
         for (name, data) in entries {
             match data {
                 Some(data) => {
-                    zip.start_file(*name, SimpleFileOptions::default()).expect("start");
+                    zip.start_file(*name, SimpleFileOptions::default())
+                        .expect("start");
                     zip.write_all(data).expect("write");
                 }
-                None => zip.add_directory(*name, SimpleFileOptions::default()).expect("dir"),
+                None => zip
+                    .add_directory(*name, SimpleFileOptions::default())
+                    .expect("dir"),
             }
         }
         zip.finish().expect("finish");
@@ -639,7 +697,10 @@ mod tests {
             let zip_path = dir.path().join("bad.zip");
             make_zip(&zip_path, &entries);
             let result = restore_blocking(&tf2, &zip_path, |_, _| {});
-            assert!(matches!(result, Err(AppError::UnsafePath(_))), "{entries:?}: {result:?}");
+            assert!(
+                matches!(result, Err(AppError::UnsafePath(_))),
+                "{entries:?}: {result:?}"
+            );
         }
     }
 
@@ -651,7 +712,10 @@ mod tests {
         let m = marker();
         let cases: [Vec<Entry<'_>>; 4] = [
             vec![("custom/hud/a.res", Some(b"x"))],
-            vec![(MARKER, Some(b"{\"app\":\"other\"}")), ("custom/hud/a.res", Some(b"x"))],
+            vec![
+                (MARKER, Some(b"{\"app\":\"other\"}")),
+                ("custom/hud/a.res", Some(b"x")),
+            ],
             vec![(MARKER, Some(&m)), ("custom_disabled/x.cfg", Some(b"x"))],
             vec![(MARKER, Some(&m)), ("custom/", None), ("custom/hud/", None)],
         ];
@@ -659,8 +723,14 @@ mod tests {
             let zip_path = dir.path().join("bad.zip");
             make_zip(&zip_path, &entries);
             let result = restore_blocking(&tf2, &zip_path, |_, _| {});
-            assert!(matches!(result, Err(AppError::Invalid(_))), "{entries:?}: {result:?}");
-            assert!(tf2.custom_dir.join("keep.cfg").is_file(), "custom folder untouched");
+            assert!(
+                matches!(result, Err(AppError::Invalid(_))),
+                "{entries:?}: {result:?}"
+            );
+            assert!(
+                tf2.custom_dir.join("keep.cfg").is_file(),
+                "custom folder untouched"
+            );
         }
     }
 
@@ -679,7 +749,10 @@ mod tests {
                     continue;
                 }
             };
-            let len = usize::from(u16::from_le_bytes([bytes[i + name_len_at], bytes[i + name_len_at + 1]]));
+            let len = usize::from(u16::from_le_bytes([
+                bytes[i + name_len_at],
+                bytes[i + name_len_at + 1],
+            ]));
             if bytes.get(i + header..i + header + len) == Some(name) {
                 bytes[i + size_at..i + size_at + 4].copy_from_slice(&size.to_le_bytes());
             }
@@ -695,7 +768,8 @@ mod tests {
         let zip_path = dir.path().join("bomb.zip");
         let zeros = vec![0u8; 4 * 1024 * 1024];
         let mut zip = zip::ZipWriter::new(File::create(&zip_path).expect("create"));
-        zip.start_file(MARKER, SimpleFileOptions::default()).expect("start");
+        zip.start_file(MARKER, SimpleFileOptions::default())
+            .expect("start");
         zip.write_all(&marker()).expect("write");
         zip.start_file(
             "custom/hud/a.res",
@@ -707,16 +781,25 @@ mod tests {
 
         // Honest sizes: the compression ratio alone is rejected.
         let result = restore_blocking(&tf2, &zip_path, |_, _| {});
-        assert!(matches!(result, Err(AppError::Invalid(ref m)) if m.contains("ratio")), "{result:?}");
+        assert!(
+            matches!(result, Err(AppError::Invalid(ref m)) if m.contains("ratio")),
+            "{result:?}"
+        );
 
         // Declared as 1 byte: extraction stops after 2 bytes and cleans up.
         let mut bytes = std::fs::read(&zip_path).expect("read");
         forge_declared_size(&mut bytes, "custom/hud/a.res", 1);
         std::fs::write(&zip_path, bytes).expect("write");
         let result = restore_blocking(&tf2, &zip_path, |_, _| {});
-        assert!(matches!(result, Err(AppError::Invalid(ref m)) if m.contains("declared")), "{result:?}");
+        assert!(
+            matches!(result, Err(AppError::Invalid(ref m)) if m.contains("declared")),
+            "{result:?}"
+        );
         assert!(staging_is_clean(&tf2), "staging folder removed on error");
-        assert!(tf2.custom_dir.join("keep.cfg").is_file(), "custom folder untouched");
+        assert!(
+            tf2.custom_dir.join("keep.cfg").is_file(),
+            "custom folder untouched"
+        );
     }
 
     #[test]

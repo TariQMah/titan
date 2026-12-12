@@ -17,7 +17,11 @@ pub struct VdfError {
 
 impl fmt::Display for VdfError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "VDF parse error at byte {}: {}", self.offset, self.message)
+        write!(
+            f,
+            "VDF parse error at byte {}: {}",
+            self.offset, self.message
+        )
     }
 }
 
@@ -71,7 +75,11 @@ impl<'a> Lexer<'a> {
     fn new(src: &'a str) -> Self {
         let bytes = src.as_bytes();
         // Skip a UTF-8 BOM.
-        let pos = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) { 3 } else { 0 };
+        let pos = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+            3
+        } else {
+            0
+        };
         Self { src: bytes, pos }
     }
 

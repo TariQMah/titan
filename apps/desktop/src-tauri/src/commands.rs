@@ -19,7 +19,10 @@ pub async fn get_settings(state: State<'_, AppState>) -> AppResult<Settings> {
 }
 
 #[tauri::command]
-pub async fn update_settings(state: State<'_, AppState>, patch: SettingsPatch) -> AppResult<Settings> {
+pub async fn update_settings(
+    state: State<'_, AppState>,
+    patch: SettingsPatch,
+) -> AppResult<Settings> {
     if let Some(Some(path)) = &patch.tf2_path {
         let path = path.clone();
         tokio::task::spawn_blocking(move || tf2::validate(&path, "manual")).await??;
@@ -132,7 +135,11 @@ fn clip(value: &str, max: usize) -> String {
 
 /// The `POST /api/core/client-errors` body for a report of this build.
 pub fn client_error_body(report: &ClientErrorReport, version: &str) -> serde_json::Value {
-    let message = if report.message.trim().is_empty() { "Error" } else { report.message.as_str() };
+    let message = if report.message.trim().is_empty() {
+        "Error"
+    } else {
+        report.message.as_str()
+    };
     let mut body = serde_json::json!({
         "app": "desktop",
         "message": clip(message, 500),
@@ -146,7 +153,11 @@ pub fn client_error_body(report: &ClientErrorReport, version: &str) -> serde_jso
     ];
     for (key, value, max) in optional {
         if let Some(value) = value.as_deref().filter(|v| !v.trim().is_empty()) {
-            let value = if key == "route" { value.split('?').next().unwrap_or_default() } else { value };
+            let value = if key == "route" {
+                value.split('?').next().unwrap_or_default()
+            } else {
+                value
+            };
             body[key] = serde_json::Value::String(clip(value, max));
         }
     }
@@ -155,7 +166,11 @@ pub fn client_error_body(report: &ClientErrorReport, version: &str) -> serde_jso
 
 /// Reports a UI crash to the API (best effort: failures are only logged).
 #[tauri::command]
-pub async fn report_client_error(app: AppHandle, state: State<'_, AppState>, report: ClientErrorReport) -> AppResult<()> {
+pub async fn report_client_error(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    report: ClientErrorReport,
+) -> AppResult<()> {
     let body = client_error_body(&report, &app.package_info().version.to_string());
     if let Err(e) = api::post_json(&state, "/core/client-errors", &body).await {
         log::warn!("client error report failed: {e}");

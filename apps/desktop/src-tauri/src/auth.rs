@@ -67,9 +67,15 @@ pub fn parse_session_cookies(set_cookie: &str) -> Option<String> {
 #[derive(Debug, PartialEq, Eq)]
 pub enum DeepLinkAuth {
     /// Successful sign-in: one-time code to exchange.
-    Code { state: String, code: String },
+    Code {
+        state: String,
+        code: String,
+    },
     /// Sign-in failed on the server (`error` is a short code).
-    Error { state: String, code: String },
+    Error {
+        state: String,
+        code: String,
+    },
     Ignored,
 }
 
@@ -101,8 +107,14 @@ pub fn parse_auth_deep_link(raw: &str) -> DeepLinkAuth {
     if let Some(error) = error {
         let ok = !error.is_empty()
             && error.len() <= 64
-            && error.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-        let code = if ok { error.to_ascii_lowercase() } else { "unknown".to_owned() };
+            && error
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_');
+        let code = if ok {
+            error.to_ascii_lowercase()
+        } else {
+            "unknown".to_owned()
+        };
         return DeepLinkAuth::Error { state, code };
     }
     match code.filter(|c| is_token(c, 32, 128)) {
@@ -115,14 +127,23 @@ pub fn parse_auth_deep_link(raw: &str) -> DeepLinkAuth {
 }
 
 fn constant_time_eq(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
 }
 
 /// Takes the pending sign-in if `state` matches and it hasn't expired
 /// (single use either way once matched).
-pub fn take_pending(slot: &std::sync::Mutex<Option<PendingSignIn>>, state: &str) -> Option<PendingSignIn> {
+pub fn take_pending(
+    slot: &std::sync::Mutex<Option<PendingSignIn>>,
+    state: &str,
+) -> Option<PendingSignIn> {
     let mut slot = slot.lock().ok()?;
-    let matches = slot.as_ref().is_some_and(|p| constant_time_eq(&p.state, state));
+    let matches = slot
+        .as_ref()
+        .is_some_and(|p| constant_time_eq(&p.state, state));
     if !matches {
         return None;
     }
@@ -132,7 +153,8 @@ pub fn take_pending(slot: &std::sync::Mutex<Option<PendingSignIn>>, state: &str)
 
 fn random_bytes<const N: usize>() -> AppResult<[u8; N]> {
     let mut bytes = [0u8; N];
-    getrandom::fill(&mut bytes).map_err(|e| AppError::invalid(format!("no secure randomness: {e}")))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|e| AppError::invalid(format!("no secure randomness: {e}")))?;
     Ok(bytes)
 }
 
@@ -196,11 +218,20 @@ pub async fn restore_session(state: &AppState) {
 /// True when the stored session belongs to the configured site.
 pub(crate) async fn has_session_for_site(state: &AppState) -> bool {
     let origin = state.settings.read().await.site_origin();
-    state.session.read().await.as_ref().is_some_and(|s| s.origin == origin)
+    state
+        .session
+        .read()
+        .await
+        .as_ref()
+        .is_some_and(|s| s.origin == origin)
 }
 
 /// Exchanges the one-time code (+ PKCE verifier) for the session cookie.
-async fn exchange_code(state: &AppState, pending: &PendingSignIn, code: &str) -> AppResult<Session> {
+async fn exchange_code(
+    state: &AppState,
+    pending: &PendingSignIn,
+    code: &str,
+) -> AppResult<Session> {
     let url = format!("{}/api{EXCHANGE_PATH}", pending.origin);
     let response = state
         .http
@@ -217,7 +248,8 @@ async fn exchange_code(state: &AppState, pending: &PendingSignIn, code: &str) ->
         .filter_map(|v| v.to_str().ok())
         .collect::<Vec<_>>()
         .join(", ");
-    let cookie = parse_session_cookies(&set_cookie).ok_or_else(|| AppError::invalid("sign-in returned no session"))?;
+    let cookie = parse_session_cookies(&set_cookie)
+        .ok_or_else(|| AppError::invalid("sign-in returned no session"))?;
     Ok(Session {
         origin: pending.origin.clone(),
         cookie,
@@ -270,7 +302,8 @@ pub fn handle_deep_links(app: &AppHandle, urls: Vec<url::Url>) {
             DeepLinkAuth::Code { state, code } => (state, Ok(code)),
             DeepLinkAuth::Error { state, code } => (state, Err(code)),
         };
-        let Some(pending) = take_pending(&app.state::<AppState>().pending_sign_in, &link_state) else {
+        let Some(pending) = take_pending(&app.state::<AppState>().pending_sign_in, &link_state)
+        else {
             log::warn!("ignoring a sign-in link this app did not start (or that expired)");
             continue;
         };
@@ -281,7 +314,9 @@ pub fn handle_deep_links(app: &AppHandle, urls: Vec<url::Url>) {
             }
             Ok(code) => {
                 let app = app.clone();
-                tauri::async_runtime::spawn(async move { complete_sign_in(&app, pending, code).await });
+                tauri::async_runtime::spawn(
+                    async move { complete_sign_in(&app, pending, code).await },
+                );
             }
         }
     }
@@ -317,7 +352,8 @@ pub async fn start_sign_in(app: AppHandle, state: State<'_, AppState>) -> AppRes
     let origin = settings.site_origin();
     let verifier = b64(&random_bytes::<32>()?);
     let link_state = hex::encode(random_bytes::<16>()?);
-    let mut url = url::Url::parse(&settings.api_url("/auth/steam/sign-in")).map_err(|e| AppError::invalid(e.to_string()))?;
+    let mut url = url::Url::parse(&settings.api_url("/auth/steam/sign-in"))
+        .map_err(|e| AppError::invalid(e.to_string()))?;
     url.query_pairs_mut()
         .append_pair("callbackURL", &format!("{CALLBACK_URL}?state={link_state}"))
         .append_pair("codeChallenge", &code_challenge(&verifier))
@@ -413,14 +449,18 @@ mod tests {
             }
         );
         assert_eq!(
-            parse_auth_deep_link(&format!("titan-desktop://auth?state={STATE}&error=STEAM_STATE_MISMATCH")),
+            parse_auth_deep_link(&format!(
+                "titan-desktop://auth?state={STATE}&error=STEAM_STATE_MISMATCH"
+            )),
             DeepLinkAuth::Error {
                 state: STATE.into(),
                 code: "steam_state_mismatch".into()
             }
         );
         assert_eq!(
-            parse_auth_deep_link(&format!("titan-desktop://auth?state={STATE}&error=%3Cb%3Ephish%3C%2Fb%3E")),
+            parse_auth_deep_link(&format!(
+                "titan-desktop://auth?state={STATE}&error=%3Cb%3Ephish%3C%2Fb%3E"
+            )),
             DeepLinkAuth::Error {
                 state: STATE.into(),
                 code: "unknown".into()
@@ -439,9 +479,18 @@ mod tests {
             parse_auth_deep_link("titan-desktop://auth?cookie=hype.session_token%3Dabc"),
             DeepLinkAuth::Ignored
         );
-        assert_eq!(parse_auth_deep_link(&format!("titan-desktop://auth?code={CODE}")), DeepLinkAuth::Ignored);
-        assert_eq!(parse_auth_deep_link("https://evil/auth?state=x&code=y"), DeepLinkAuth::Ignored);
-        assert_eq!(parse_auth_deep_link("titan-desktop://other"), DeepLinkAuth::Ignored);
+        assert_eq!(
+            parse_auth_deep_link(&format!("titan-desktop://auth?code={CODE}")),
+            DeepLinkAuth::Ignored
+        );
+        assert_eq!(
+            parse_auth_deep_link("https://evil/auth?state=x&code=y"),
+            DeepLinkAuth::Ignored
+        );
+        assert_eq!(
+            parse_auth_deep_link("titan-desktop://other"),
+            DeepLinkAuth::Ignored
+        );
     }
 
     #[test]
@@ -453,8 +502,14 @@ mod tests {
             started,
         };
         let slot = std::sync::Mutex::new(Some(pending(Instant::now())));
-        assert!(take_pending(&slot, "ffffffffffffffffffffffffffffffff").is_none(), "wrong state");
-        assert!(slot.lock().expect("lock").is_some(), "a forged link doesn't cancel the sign-in");
+        assert!(
+            take_pending(&slot, "ffffffffffffffffffffffffffffffff").is_none(),
+            "wrong state"
+        );
+        assert!(
+            slot.lock().expect("lock").is_some(),
+            "a forged link doesn't cancel the sign-in"
+        );
         assert!(take_pending(&slot, STATE).is_some());
         assert!(take_pending(&slot, STATE).is_none(), "single use");
 

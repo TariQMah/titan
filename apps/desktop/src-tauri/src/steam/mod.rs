@@ -75,7 +75,9 @@ fn dedupe_existing(paths: Vec<PathBuf>) -> Vec<PathBuf> {
         if !path.join("steamapps").is_dir() {
             continue;
         }
-        let resolved = std::fs::canonicalize(&path).map(strip_verbatim).unwrap_or(path);
+        let resolved = std::fs::canonicalize(&path)
+            .map(strip_verbatim)
+            .unwrap_or(path);
         if !out.iter().any(|p| same_path(p, &resolved)) {
             out.push(resolved);
         }
@@ -102,7 +104,9 @@ pub fn strip_verbatim(path: PathBuf) -> PathBuf {
 /// Windows) case and separator style.
 fn same_path(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| {
-        let text = strip_verbatim(p.to_path_buf()).to_string_lossy().into_owned();
+        let text = strip_verbatim(p.to_path_buf())
+            .to_string_lossy()
+            .into_owned();
         let text = if cfg!(windows) {
             text.replace('/', "\\").to_lowercase()
         } else {
@@ -139,10 +143,14 @@ pub fn parse_library_folders(src: &str) -> Vec<Library> {
                 path: PathBuf::from(path),
                 has_tf2: false,
             }),
-            obj @ vdf::Vdf::Obj(_) => obj.get("path").and_then(vdf::Vdf::as_str).map(|path| Library {
-                path: PathBuf::from(path),
-                has_tf2: obj.path(&["apps", TF2_APP_ID]).is_some(),
-            }),
+            obj @ vdf::Vdf::Obj(_) => {
+                obj.get("path")
+                    .and_then(vdf::Vdf::as_str)
+                    .map(|path| Library {
+                        path: PathBuf::from(path),
+                        has_tf2: obj.path(&["apps", TF2_APP_ID]).is_some(),
+                    })
+            }
         })
         .collect()
 }
@@ -159,15 +167,16 @@ pub fn parse_install_dir(acf: &str) -> Option<String> {
 
 /// All libraries of a Steam root (the root itself is always one).
 pub fn libraries(steam_root: &Path) -> Vec<Library> {
-    let mut libs: Vec<Library> = std::fs::read_to_string(steam_root.join("steamapps/libraryfolders.vdf"))
-        .map(|src| parse_library_folders(&src))
-        .unwrap_or_default()
-        .into_iter()
-        .map(|l| Library {
-            path: strip_verbatim(l.path),
-            ..l
-        })
-        .collect();
+    let mut libs: Vec<Library> =
+        std::fs::read_to_string(steam_root.join("steamapps/libraryfolders.vdf"))
+            .map(|src| parse_library_folders(&src))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|l| Library {
+                path: strip_verbatim(l.path),
+                ..l
+            })
+            .collect();
     if !libs.iter().any(|l| same_path(&l.path, steam_root)) {
         libs.insert(
             0,
@@ -184,10 +193,11 @@ pub fn libraries(steam_root: &Path) -> Vec<Library> {
 /// TF2 game root inside a library, when its app manifest or folder exists.
 pub fn tf2_in_library(library: &Path) -> Option<PathBuf> {
     let steamapps = library.join("steamapps");
-    let install_dir = std::fs::read_to_string(steamapps.join(format!("appmanifest_{TF2_APP_ID}.acf")))
-        .ok()
-        .and_then(|acf| parse_install_dir(&acf))
-        .unwrap_or_else(|| TF2_DEFAULT_INSTALL_DIR.to_owned());
+    let install_dir =
+        std::fs::read_to_string(steamapps.join(format!("appmanifest_{TF2_APP_ID}.acf")))
+            .ok()
+            .and_then(|acf| parse_install_dir(&acf))
+            .unwrap_or_else(|| TF2_DEFAULT_INSTALL_DIR.to_owned());
     let game = steamapps.join("common").join(install_dir);
     game.join("tf").is_dir().then_some(game)
 }
@@ -243,7 +253,10 @@ mod tests {
             strip_verbatim(PathBuf::from(r"\\?\UNC\nas\games")),
             PathBuf::from(r"\\nas\games")
         );
-        assert_eq!(strip_verbatim(PathBuf::from("/home/a/Steam")), PathBuf::from("/home/a/Steam"));
+        assert_eq!(
+            strip_verbatim(PathBuf::from("/home/a/Steam")),
+            PathBuf::from("/home/a/Steam")
+        );
         assert!(same_path(
             Path::new(r"\\?\C:\Steam"),
             Path::new(r"C:\Steam")
@@ -255,15 +268,24 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_paths_compare_case_and_separator_insensitively() {
-        assert!(same_path(Path::new(r"C:\Program Files (x86)\Steam"), Path::new("c:/program files (x86)/steam/")));
-        assert!(same_path(Path::new(r"\\?\D:\SteamLibrary"), Path::new(r"d:\steamlibrary\")));
+        assert!(same_path(
+            Path::new(r"C:\Program Files (x86)\Steam"),
+            Path::new("c:/program files (x86)/steam/")
+        ));
+        assert!(same_path(
+            Path::new(r"\\?\D:\SteamLibrary"),
+            Path::new(r"d:\steamlibrary\")
+        ));
         assert!(!same_path(Path::new(r"C:\Steam"), Path::new(r"D:\Steam")));
     }
 
     #[cfg(not(windows))]
     #[test]
     fn unix_paths_are_case_sensitive() {
-        assert!(!same_path(Path::new("/home/a/Steam"), Path::new("/home/a/steam")));
+        assert!(!same_path(
+            Path::new("/home/a/Steam"),
+            Path::new("/home/a/steam")
+        ));
     }
 
     #[test]
@@ -286,7 +308,10 @@ mod tests {
     fn install_dir_from_acf() {
         let acf = r#""AppState" { "appid" "440" "installdir" "Team Fortress 2" }"#;
         assert_eq!(parse_install_dir(acf).as_deref(), Some("Team Fortress 2"));
-        assert_eq!(parse_install_dir(r#""AppState" { "installdir" "../evil" }"#), None);
+        assert_eq!(
+            parse_install_dir(r#""AppState" { "installdir" "../evil" }"#),
+            None
+        );
     }
 
     #[test]

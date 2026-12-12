@@ -1,7 +1,7 @@
 //! System tray: open window, quick connect to favorites, launch TF2, quit.
 
-use tauri::menu::{Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use tauri::image::Image;
+use tauri::menu::{Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -45,13 +45,26 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-fn build_menu<R: Runtime>(app: &AppHandle<R>, favorites: &[FavoriteServer]) -> tauri::Result<Menu<R>> {
+fn build_menu<R: Runtime>(
+    app: &AppHandle<R>,
+    favorites: &[FavoriteServer],
+) -> tauri::Result<Menu<R>> {
     let mut quick = SubmenuBuilder::new(app, "Quick connect");
     if favorites.is_empty() {
-        quick = quick.item(&MenuItem::with_id(app, "none", "No favorites yet", false, None::<&str>)?);
+        quick = quick.item(&MenuItem::with_id(
+            app,
+            "none",
+            "No favorites yet",
+            false,
+            None::<&str>,
+        )?);
     } else {
         for fav in favorites.iter().take(15) {
-            let label = if fav.name.is_empty() { fav.address.clone() } else { format!("{} — {}", fav.name, fav.address) };
+            let label = if fav.name.is_empty() {
+                fav.address.clone()
+            } else {
+                format!("{} — {}", fav.name, fav.address)
+            };
             quick = quick.item(&MenuItem::with_id(
                 app,
                 format!("{CONNECT_PREFIX}{}", fav.address),
@@ -62,9 +75,21 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>, favorites: &[FavoriteServer]) -> t
         }
     }
     MenuBuilder::new(app)
-        .item(&MenuItem::with_id(app, "open", "Open Titan Desktop", true, None::<&str>)?)
+        .item(&MenuItem::with_id(
+            app,
+            "open",
+            "Open Titan Desktop",
+            true,
+            None::<&str>,
+        )?)
         .item(&quick.build()?)
-        .item(&MenuItem::with_id(app, "launch", "Launch TF2", true, None::<&str>)?)
+        .item(&MenuItem::with_id(
+            app,
+            "launch",
+            "Launch TF2",
+            true,
+            None::<&str>,
+        )?)
         .item(&PredefinedMenuItem::separator(app)?)
         .item(&MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?)
         .build()
@@ -120,7 +145,9 @@ pub fn init(app: &AppHandle, favorites: &[FavoriteServer]) -> tauri::Result<()> 
 
 /// Rebuilds the menu after favorites change.
 pub fn refresh(app: &AppHandle, favorites: &[FavoriteServer]) {
-    let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
     match build_menu(app, favorites) {
         Ok(menu) => {
             if let Err(e) = tray.set_menu(Some(menu)) {

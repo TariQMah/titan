@@ -45,7 +45,11 @@ pub fn install_mode(has_nsis_uninstaller: bool, dir_writable: bool) -> InstallMo
 /// a name of our own and delete it again. Any error means no.
 fn dir_writable(dir: &Path) -> bool {
     let probe = dir.join(format!(".titan-update-probe-{}", std::process::id()));
-    match std::fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+    {
         Ok(file) => {
             drop(file);
             std::fs::remove_file(&probe).is_ok()
@@ -141,6 +145,9 @@ mod tests {
         assert_eq!(bare["windows"]["installMode"], "passive");
 
         assert!(!apply_install_mode(&mut json!(null), InstallMode::Quiet));
-        assert!(!apply_install_mode(&mut json!({ "windows": 1 }), InstallMode::Quiet));
+        assert!(!apply_install_mode(
+            &mut json!({ "windows": 1 }),
+            InstallMode::Quiet
+        ));
     }
 }

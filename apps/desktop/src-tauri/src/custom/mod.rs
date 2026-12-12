@@ -13,7 +13,10 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-use self::detect::{classify, is_chunk_of, is_conflict_candidate, is_vpk_chunk, vpk_dir_stem, vpk_paths, ContentType};
+use self::detect::{
+    classify, is_chunk_of, is_conflict_candidate, is_vpk_chunk, vpk_dir_stem, vpk_paths,
+    ContentType,
+};
 use crate::content::manifest::{is_valid_key, PACK_PREFIX};
 use crate::error::{AppError, AppResult};
 use crate::fsutil;
@@ -90,7 +93,11 @@ fn rel_lower(base: &Path, path: &Path) -> Option<String> {
 fn scan_folder(path: &Path, name: &str, enabled: bool) -> Scanned {
     let mut size = 0;
     let mut paths = Vec::new();
-    for entry in walkdir::WalkDir::new(path).follow_links(false).into_iter().filter_map(Result::ok) {
+    for entry in walkdir::WalkDir::new(path)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(Result::ok)
+    {
         if !entry.file_type().is_file() {
             continue;
         }
@@ -121,7 +128,13 @@ fn scan_vpk(dir: &Path, name: &str, enabled: bool, siblings: &[String]) -> Scann
     let meta = std::fs::metadata(&path).ok();
     let lower = name.to_ascii_lowercase();
     let chunks: Vec<String> = vpk_dir_stem(&lower)
-        .map(|stem| siblings.iter().filter(|s| is_chunk_of(stem, s)).cloned().collect())
+        .map(|stem| {
+            siblings
+                .iter()
+                .filter(|s| is_chunk_of(stem, s))
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
     let size = meta.as_ref().map_or(0, std::fs::Metadata::len)
         + chunks
@@ -163,7 +176,11 @@ fn scan_dir(dir: &Path, enabled: bool) -> Vec<Scanned> {
         })
         .collect();
     names.sort_by_key(|a| a.0.to_ascii_lowercase());
-    let files: Vec<String> = names.iter().filter(|(_, d)| !d).map(|(n, _)| n.clone()).collect();
+    let files: Vec<String> = names
+        .iter()
+        .filter(|(_, d)| !d)
+        .map(|(n, _)| n.clone())
+        .collect();
     let vpk_stems: Vec<String> = files
         .iter()
         .filter_map(|f| vpk_dir_stem(&f.to_ascii_lowercase()).map(str::to_owned))
@@ -200,7 +217,9 @@ fn scan_dir(dir: &Path, enabled: bool) -> Vec<Scanned> {
 }
 
 /// Same relative path provided by more than one enabled entry.
-pub fn find_conflicts<'a>(entries: impl IntoIterator<Item = (&'a str, &'a [String])>) -> Vec<Conflict> {
+pub fn find_conflicts<'a>(
+    entries: impl IntoIterator<Item = (&'a str, &'a [String])>,
+) -> Vec<Conflict> {
     let mut by_path: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (name, paths) in entries {
         for path in paths.iter().filter(|p| is_conflict_candidate(p)) {
@@ -312,7 +331,11 @@ fn dirs_for(tf2: &Tf2Install, enabled: bool) -> (PathBuf, PathBuf) {
 
 /// Moves an entry between `custom/` and `custom_disabled/`.
 #[tauri::command]
-pub async fn set_custom_entry_enabled(state: State<'_, AppState>, name: String, enabled: bool) -> AppResult<()> {
+pub async fn set_custom_entry_enabled(
+    state: State<'_, AppState>,
+    name: String,
+    enabled: bool,
+) -> AppResult<()> {
     let tf2 = state.tf2().await?;
     let _guard = state.begin_job(&entry_job_key(&name))?;
     // Currently in the opposite state.
@@ -323,7 +346,9 @@ pub async fn set_custom_entry_enabled(state: State<'_, AppState>, name: String, 
         for file in &files {
             if let Some(file_name) = file.file_name() {
                 if to.join(file_name).exists() {
-                    return Err(AppError::AlreadyExists(file_name.to_string_lossy().into_owned()));
+                    return Err(AppError::AlreadyExists(
+                        file_name.to_string_lossy().into_owned(),
+                    ));
                 }
             }
         }
@@ -332,14 +357,21 @@ pub async fn set_custom_entry_enabled(state: State<'_, AppState>, name: String, 
                 crate::fsutil::rename_retry(&file, &to.join(file_name))?;
             }
         }
-        log::info!("custom: {name} {}", if enabled { "enabled" } else { "disabled" });
+        log::info!(
+            "custom: {name} {}",
+            if enabled { "enabled" } else { "disabled" }
+        );
         Ok(())
     })
     .await?
 }
 
 #[tauri::command]
-pub async fn delete_custom_entry(state: State<'_, AppState>, name: String, enabled: bool) -> AppResult<()> {
+pub async fn delete_custom_entry(
+    state: State<'_, AppState>,
+    name: String,
+    enabled: bool,
+) -> AppResult<()> {
     let tf2 = state.tf2().await?;
     let _guard = state.begin_job(&entry_job_key(&name))?;
     let (dir, _) = dirs_for(&tf2, enabled);
@@ -349,7 +381,8 @@ pub async fn delete_custom_entry(state: State<'_, AppState>, name: String, enabl
             // never followed.
             let is_real_dir = std::fs::symlink_metadata(&file).is_ok_and(|m| m.is_dir());
             if is_real_dir {
-                std::fs::remove_dir_all(&file).map_err(|e| fsutil::wrap("cannot delete", &file, e))?;
+                std::fs::remove_dir_all(&file)
+                    .map_err(|e| fsutil::wrap("cannot delete", &file, e))?;
             } else {
                 fsutil::remove_file(&file)?;
             }
@@ -410,7 +443,10 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let tf2 = fake_tf2(dir.path());
         let custom = &tf2.custom_dir;
-        write(&custom.join("myhud/resource/ui/hudplayerhealth.res"), b"12345");
+        write(
+            &custom.join("myhud/resource/ui/hudplayerhealth.res"),
+            b"12345",
+        );
         write(&custom.join("myhud/info.vdf"), b"x");
         write(&custom.join("skins/materials/models/a.vtf"), b"abc");
         write(&custom.join("skins/resource/ui/hudplayerhealth.res"), b"1");
@@ -421,11 +457,20 @@ mod tests {
         write(&custom.join("hits_000.vpk"), b"chunkdata");
         write(&custom.join("readme.txt"), b"hi");
         write(&tf2.disabled_dir().join("old/cfg/autoexec.cfg"), b"x");
-        write(&tf2.disabled_dir().join("old/resource/ui/hudplayerhealth.res"), b"x");
+        write(
+            &tf2.disabled_dir()
+                .join("old/resource/ui/hudplayerhealth.res"),
+            b"x",
+        );
 
         let o = overview_blocking(&tf2);
         let find = |n: &str| o.entries.iter().find(|e| e.name == n).expect(n);
-        assert_eq!(o.entries.len(), 5, "{:?}", o.entries.iter().map(|e| &e.name).collect::<Vec<_>>());
+        assert_eq!(
+            o.entries.len(),
+            5,
+            "{:?}",
+            o.entries.iter().map(|e| &e.name).collect::<Vec<_>>()
+        );
         assert_eq!(find("myhud").content_type, ContentType::Hud);
         assert_eq!(find("myhud").size, 6);
         assert_eq!(find("skins").content_type, ContentType::Hud);
@@ -452,13 +497,22 @@ mod tests {
         write(&dir.path().join("ab_000.vpk"), b"x");
         assert_eq!(entry_files(dir.path(), "a_dir.vpk").expect("ok").len(), 3);
         assert!(entry_files(dir.path(), "../x").is_err());
-        assert!(matches!(entry_files(dir.path(), "missing"), Err(AppError::NotFound(_))));
+        assert!(matches!(
+            entry_files(dir.path(), "missing"),
+            Err(AppError::NotFound(_))
+        ));
         // Names Windows would normalise to the folder itself.
         for bad in ["...", " ", "a_dir.vpk.", "a_dir.vpk "] {
-            assert!(matches!(entry_files(dir.path(), bad), Err(AppError::UnsafePath(_))), "{bad:?}");
+            assert!(
+                matches!(entry_files(dir.path(), bad), Err(AppError::UnsafePath(_))),
+                "{bad:?}"
+            );
         }
         // Must match a listed entry exactly (no case folding / normalisation).
-        assert!(matches!(entry_files(dir.path(), "A_DIR.vpk"), Err(AppError::NotFound(_))));
+        assert!(matches!(
+            entry_files(dir.path(), "A_DIR.vpk"),
+            Err(AppError::NotFound(_))
+        ));
     }
 
     #[test]
@@ -480,7 +534,10 @@ mod tests {
             .collect();
         files.sort();
         assert_eq!(files, ["my_000.vpk", "my_dir.vpk"]);
-        assert_eq!(entry_files(custom, "my_hud_dir.vpk").expect("files").len(), 3);
+        assert_eq!(
+            entry_files(custom, "my_hud_dir.vpk").expect("files").len(),
+            3
+        );
 
         let o = overview_blocking(&tf2);
         let names: Vec<&str> = o.entries.iter().map(|e| e.name.as_str()).collect();
@@ -494,7 +551,10 @@ mod tests {
     fn mixed_case_vpk_chunks_are_grouped() {
         let dir = tempfile::tempdir().expect("tempdir");
         let tf2 = fake_tf2(dir.path());
-        write(&tf2.custom_dir.join("MyHud_DIR.vpk"), &detect::build_vpk(1, &[("res", "a", "b")]));
+        write(
+            &tf2.custom_dir.join("MyHud_DIR.vpk"),
+            &detect::build_vpk(1, &[("res", "a", "b")]),
+        );
         write(&tf2.custom_dir.join("MyHud_000.vpk"), b"chunk");
         let o = overview_blocking(&tf2);
         assert_eq!(o.entries.len(), 1);

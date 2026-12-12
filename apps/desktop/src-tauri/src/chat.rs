@@ -24,7 +24,9 @@ pub fn is_valid_channel(channel: &str) -> bool {
         return false;
     };
     (1..=253).contains(&host.len())
-        && host.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
         && (1..=5).contains(&port.len())
         && port.chars().all(|c| c.is_ascii_digit())
 }
@@ -51,7 +53,12 @@ async fn require_session(state: &AppState) -> AppResult<()> {
 }
 
 /// Query string of `GET /api/chat/messages`.
-pub fn messages_query(channel: &str, after: Option<&str>, before: Option<&str>, events_after: Option<&str>) -> AppResult<String> {
+pub fn messages_query(
+    channel: &str,
+    after: Option<&str>,
+    before: Option<&str>,
+    events_after: Option<&str>,
+) -> AppResult<String> {
     check_channel(channel)?;
     if after.is_some() && before.is_some() {
         return Err(AppError::invalid("use either after or before"));
@@ -68,7 +75,11 @@ pub fn messages_query(channel: &str, after: Option<&str>, before: Option<&str>, 
     }
     if let Some(at) = events_after {
         // An ISO timestamp the API sent back in `cursor.eventsAfter`.
-        if at.len() > 40 || !at.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+')) {
+        if at.len() > 40
+            || !at
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+'))
+        {
             return Err(AppError::invalid("invalid events cursor"));
         }
         query.append_pair("eventsAfter", at);
@@ -85,7 +96,9 @@ pub fn clean_message(message: &str) -> AppResult<String> {
         return Err(AppError::invalid("message is empty"));
     }
     if text.chars().count() > CHAT_MESSAGE_MAX {
-        return Err(AppError::invalid(format!("message is longer than {CHAT_MESSAGE_MAX} characters")));
+        return Err(AppError::invalid(format!(
+            "message is longer than {CHAT_MESSAGE_MAX} characters"
+        )));
     }
     Ok(text.to_owned())
 }
@@ -102,7 +115,10 @@ pub async fn chat_channels(state: State<'_, AppState>) -> AppResult<Value> {
 pub async fn chat_open(state: State<'_, AppState>, channel: String) -> AppResult<Value> {
     require_session(&state).await?;
     check_channel(&channel)?;
-    let path = format!("/chat/channels/{}", url::form_urlencoded::byte_serialize(channel.as_bytes()).collect::<String>());
+    let path = format!(
+        "/chat/channels/{}",
+        url::form_urlencoded::byte_serialize(channel.as_bytes()).collect::<String>()
+    );
     api::get_json_limited(&state, &path, api::MAX_JSON_BYTES).await
 }
 
@@ -117,14 +133,29 @@ pub async fn chat_messages(
     events_after: Option<String>,
 ) -> AppResult<Value> {
     require_session(&state).await?;
-    let query = messages_query(&channel, after.as_deref(), before.as_deref(), events_after.as_deref())?;
-    api::get_json_limited(&state, &format!("/chat/messages?{query}"), api::MAX_JSON_BYTES).await
+    let query = messages_query(
+        &channel,
+        after.as_deref(),
+        before.as_deref(),
+        events_after.as_deref(),
+    )?;
+    api::get_json_limited(
+        &state,
+        &format!("/chat/messages?{query}"),
+        api::MAX_JSON_BYTES,
+    )
+    .await
 }
 
 /// `POST /api/chat/messages`. The UI makes the idempotency key once per
 /// message, so retrying a send that timed out can't post it twice.
 #[tauri::command]
-pub async fn chat_send(state: State<'_, AppState>, channel: String, message: String, key: String) -> AppResult<Value> {
+pub async fn chat_send(
+    state: State<'_, AppState>,
+    channel: String,
+    message: String,
+    key: String,
+) -> AppResult<Value> {
     require_session(&state).await?;
     check_channel(&channel)?;
     let message = clean_message(&message)?;
@@ -132,7 +163,14 @@ pub async fn chat_send(state: State<'_, AppState>, channel: String, message: Str
         return Err(AppError::invalid("invalid idempotency key"));
     }
     let body = json!({ "channel": channel, "message": message });
-    api::send_json(&state, reqwest::Method::POST, "/chat/messages", Some(&body), &key).await
+    api::send_json(
+        &state,
+        reqwest::Method::POST,
+        "/chat/messages",
+        Some(&body),
+        &key,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -159,10 +197,22 @@ mod tests {
             "channel=global&after=6ade8b36c2f1a0b1c2d3e4f5&eventsAfter=2026-12-12T10%3A00%3A00.000Z&limit=50"
         );
         assert_eq!(
-            messages_query("1.2.3.4:27015", None, Some("6ade8b36c2f1a0b1c2d3e4f5"), None).unwrap(),
+            messages_query(
+                "1.2.3.4:27015",
+                None,
+                Some("6ade8b36c2f1a0b1c2d3e4f5"),
+                None
+            )
+            .unwrap(),
             "channel=1.2.3.4%3A27015&before=6ade8b36c2f1a0b1c2d3e4f5&limit=50"
         );
-        assert!(messages_query("global", Some("6ade8b36c2f1a0b1c2d3e4f5"), Some("6ade8b36c2f1a0b1c2d3e4f5"), None).is_err());
+        assert!(messages_query(
+            "global",
+            Some("6ade8b36c2f1a0b1c2d3e4f5"),
+            Some("6ade8b36c2f1a0b1c2d3e4f5"),
+            None
+        )
+        .is_err());
         assert!(messages_query("global", Some("x&channel=1"), None, None).is_err());
         assert!(messages_query("global", None, None, Some("now&limit=1")).is_err());
         assert!(messages_query("nope", None, None, None).is_err());

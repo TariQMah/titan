@@ -75,7 +75,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             window_chrome::init(&window);
         }
         None => {
-            app.manage(window_chrome::ChromeSlot(window_chrome::CaptionMode::Native));
+            app.manage(window_chrome::ChromeSlot(
+                window_chrome::CaptionMode::Native,
+            ));
         }
     }
 
@@ -109,7 +111,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     updater::spawn_background_checks(app.handle());
-    log::info!("Titan Desktop {} started (site {site})", app.package_info().version);
+    log::info!(
+        "Titan Desktop {} started (site {site})",
+        app.package_info().version
+    );
     Ok(())
 }
 

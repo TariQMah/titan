@@ -24,8 +24,8 @@ use tokio_util::sync::CancellationToken;
 
 use self::download::Counters;
 use self::manifest::{
-    is_valid_key, join_safe, pack_dir_name, LocalFile, LocalPack, Manifest, PackStatus, PackSummary, PACK_PREFIX,
-    STATE_FILE,
+    is_valid_key, join_safe, pack_dir_name, LocalFile, LocalPack, Manifest, PackStatus,
+    PackSummary, PACK_PREFIX, STATE_FILE,
 };
 use crate::api;
 use crate::error::{AppError, AppResult};
@@ -136,7 +136,10 @@ impl PackPaths {
     async fn recover(&self) -> AppResult<()> {
         let exists = |p: &Path| p.try_exists().unwrap_or(true);
         if !exists(&self.enabled) && !exists(&self.disabled) && self.old.is_dir() {
-            log::warn!("recovering {} from an interrupted update", self.enabled.display());
+            log::warn!(
+                "recovering {} from an interrupted update",
+                self.enabled.display()
+            );
             if let Some(parent) = self.enabled.parent() {
                 tokio::fs::create_dir_all(parent).await?;
             }
@@ -169,7 +172,9 @@ async fn scan_disk(
             if !entry.file_type().is_file() {
                 continue;
             }
-            let Ok(rel) = entry.path().strip_prefix(&dir) else { continue };
+            let Ok(rel) = entry.path().strip_prefix(&dir) else {
+                continue;
+            };
             let path = rel
                 .components()
                 .map(|c| c.as_os_str().to_string_lossy())
@@ -256,10 +261,14 @@ struct PacksResponse {
 async fn local_packs(tf2: &Tf2Install) -> Vec<(LocalPack, bool)> {
     let mut out = Vec::new();
     for (dir, disabled) in [(tf2.custom_dir.clone(), false), (tf2.disabled_dir(), true)] {
-        let Ok(mut entries) = tokio::fs::read_dir(&dir).await else { continue };
+        let Ok(mut entries) = tokio::fs::read_dir(&dir).await else {
+            continue;
+        };
         while let Ok(Some(entry)) = entries.next_entry().await {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let Some(key) = name.strip_prefix(PACK_PREFIX) else { continue };
+            let Some(key) = name.strip_prefix(PACK_PREFIX) else {
+                continue;
+            };
             if !is_valid_key(key) {
                 continue;
             }
@@ -275,16 +284,21 @@ async fn local_packs(tf2: &Tf2Install) -> Vec<(LocalPack, bool)> {
 
 #[tauri::command]
 pub async fn list_content_packs(state: State<'_, AppState>) -> AppResult<ContentOverview> {
-    let (remote, offline_reason) = match api::get_json::<PacksResponse>(&state, "/content/packs").await {
-        Ok(r) => {
-            log::info!("content packs: {} from {}", r.packs.len(), state.settings.read().await.site_origin());
-            (r.packs, None)
-        }
-        Err(e) => {
-            log::warn!("cannot fetch content packs: {e}");
-            (Vec::new(), Some(e.to_string()))
-        }
-    };
+    let (remote, offline_reason) =
+        match api::get_json::<PacksResponse>(&state, "/content/packs").await {
+            Ok(r) => {
+                log::info!(
+                    "content packs: {} from {}",
+                    r.packs.len(),
+                    state.settings.read().await.site_origin()
+                );
+                (r.packs, None)
+            }
+            Err(e) => {
+                log::warn!("cannot fetch content packs: {e}");
+                (Vec::new(), Some(e.to_string()))
+            }
+        };
     let tf2 = state.tf2().await.ok();
     let locals = match &tf2 {
         Some(tf2) => local_packs(tf2).await,
@@ -302,7 +316,11 @@ pub async fn list_content_packs(state: State<'_, AppState>) -> AppResult<Content
                 description: r.description.clone(),
                 remote: Some(r.clone()),
                 local: local.map(|(l, _)| local_info(l)),
-                status: manifest::status(Some(r), local.map(|(l, _)| l), local.is_some_and(|(_, d)| *d)),
+                status: manifest::status(
+                    Some(r),
+                    local.map(|(l, _)| l),
+                    local.is_some_and(|(_, d)| *d),
+                ),
                 busy: running.contains(&job_key(&r.key)),
             }
         })
@@ -331,7 +349,11 @@ pub async fn list_content_packs(state: State<'_, AppState>) -> AppResult<Content
                 description: String::new(),
                 remote: None,
                 local: Some(local_info(local)),
-                status: if *disabled { PackStatus::Disabled } else { PackStatus::Installed },
+                status: if *disabled {
+                    PackStatus::Disabled
+                } else {
+                    PackStatus::Installed
+                },
                 busy: running.contains(&job_key(&local.key)),
             });
         }
@@ -438,9 +460,14 @@ async fn prune(dir: PathBuf, keep: HashSet<String>) -> AppResult<()> {
             return Ok(());
         }
         let mut dirs = Vec::new();
-        for entry in walkdir::WalkDir::new(&dir).min_depth(1).contents_first(true) {
+        for entry in walkdir::WalkDir::new(&dir)
+            .min_depth(1)
+            .contents_first(true)
+        {
             let entry = entry.map_err(|e| AppError::Io(e.into()))?;
-            let Ok(rel) = entry.path().strip_prefix(&dir) else { continue };
+            let Ok(rel) = entry.path().strip_prefix(&dir) else {
+                continue;
+            };
             let rel = rel
                 .components()
                 .map(|c| c.as_os_str().to_string_lossy())
@@ -517,16 +544,20 @@ async fn run_install(
         (Some(local), InstallMode::Install) if local.key == key => local.files.clone(),
         _ => {
             let (app, key_owned) = (app.clone(), key.to_owned());
-            scan_disk(target.clone(), cancel.clone(), move |files_done, files_total| {
-                emit(
-                    &app,
-                    ProgressEvent {
-                        files_done,
-                        files_total,
-                        ..ProgressEvent::new(&key_owned, Phase::Planning)
-                    },
-                );
-            })
+            scan_disk(
+                target.clone(),
+                cancel.clone(),
+                move |files_done, files_total| {
+                    emit(
+                        &app,
+                        ProgressEvent {
+                            files_done,
+                            files_total,
+                            ..ProgressEvent::new(&key_owned, Phase::Planning)
+                        },
+                    );
+                },
+            )
             .await?
         }
     };
@@ -544,7 +575,11 @@ async fn run_install(
         let files = manifest
             .files
             .iter()
-            .map(|f| LocalFile { path: f.path.clone(), size: f.size, sha256: f.sha256.clone() })
+            .map(|f| LocalFile {
+                path: f.path.clone(),
+                size: f.size,
+                sha256: f.sha256.clone(),
+            })
             .collect();
         write_state(&target, &local_state(&manifest, files)).await?;
         return Ok(InstallReport {
@@ -601,7 +636,8 @@ async fn run_install(
         tauri::async_runtime::spawn(async move {
             // Speed over a sliding window of what this run downloaded
             // (resumed `.part` bytes excluded).
-            let mut samples: std::collections::VecDeque<(Instant, u64)> = std::collections::VecDeque::new();
+            let mut samples: std::collections::VecDeque<(Instant, u64)> =
+                std::collections::VecDeque::new();
             loop {
                 let now = Instant::now();
                 let fetched = counters.fetched();
@@ -657,11 +693,16 @@ async fn run_install(
     emit(app, ProgressEvent::new(key, Phase::Verifying));
     for file in &manifest.files {
         let path = join_safe(&paths.staging, &file.path)?;
-        let size = tokio::fs::metadata(&path).await.map(|m| m.len()).map_err(|_| AppError::Checksum {
-            path: file.path.clone(),
-        })?;
+        let size = tokio::fs::metadata(&path)
+            .await
+            .map(|m| m.len())
+            .map_err(|_| AppError::Checksum {
+                path: file.path.clone(),
+            })?;
         if size != file.size {
-            return Err(AppError::Checksum { path: file.path.clone() });
+            return Err(AppError::Checksum {
+                path: file.path.clone(),
+            });
         }
     }
     let keep: HashSet<String> = manifest.files.iter().map(|f| f.path.clone()).collect();
@@ -669,7 +710,11 @@ async fn run_install(
     let files = manifest
         .files
         .iter()
-        .map(|f| LocalFile { path: f.path.clone(), size: f.size, sha256: f.sha256.clone() })
+        .map(|f| LocalFile {
+            path: f.path.clone(),
+            size: f.size,
+            sha256: f.sha256.clone(),
+        })
         .collect();
     write_state(&paths.staging, &local_state(&manifest, files)).await?;
     if cancel.is_cancelled() {
@@ -744,7 +789,10 @@ async fn stage_kept_files(
                 if is_staged(&dst, &file).await {
                     return Ok(None);
                 }
-                log::warn!("{} does not match its recorded hash; re-downloading", file.path);
+                log::warn!(
+                    "{} does not match its recorded hash; re-downloading",
+                    file.path
+                );
                 // Unlink only the staging name (the installed file is untouched).
                 let _ = tokio::fs::remove_file(&dst).await;
                 Ok(Some(file))
@@ -853,7 +901,12 @@ pub async fn verify_content_pack(
     result
 }
 
-async fn run_verify(app: &AppHandle, state: &AppState, key: &str, cancel: &CancellationToken) -> AppResult<VerifyReport> {
+async fn run_verify(
+    app: &AppHandle,
+    state: &AppState,
+    key: &str,
+    cancel: &CancellationToken,
+) -> AppResult<VerifyReport> {
     emit(app, ProgressEvent::new(key, Phase::Fetching));
     let manifest = fetch_manifest(state, key).await?;
     let tf2 = state.tf2().await?;
@@ -872,7 +925,11 @@ async fn run_verify(app: &AppHandle, state: &AppState, key: &str, cancel: &Cance
         extra: Vec::new(),
     };
     let total = manifest.files.len() as u64;
-    let bytes_total: u64 = manifest.files.iter().map(|f| f.size).fold(0, u64::saturating_add);
+    let bytes_total: u64 = manifest
+        .files
+        .iter()
+        .map(|f| f.size)
+        .fold(0, u64::saturating_add);
     let mut bytes_done = 0u64;
     for file in &manifest.files {
         if cancel.is_cancelled() {
@@ -958,7 +1015,9 @@ mod tests {
         std::fs::create_dir_all(&staging).expect("mkdir");
         std::fs::write(staging.join("new.txt"), "new").expect("write");
 
-        swap_into_place(&staging, &target, &old).await.expect("swap");
+        swap_into_place(&staging, &target, &old)
+            .await
+            .expect("swap");
         assert!(target.join("new.txt").is_file());
         assert!(!target.join("old.txt").exists());
         assert!(!staging.exists());
@@ -974,9 +1033,17 @@ mod tests {
         std::fs::create_dir_all(&target).expect("mkdir");
         std::fs::write(target.join("keep.txt"), "installed").expect("write");
 
-        let err = swap_into_place(&staging, &target, &old).await.expect_err("no staging");
-        assert!(err.to_string().contains("core"), "error names the path: {err}");
-        assert_eq!(std::fs::read_to_string(target.join("keep.txt")).expect("restored"), "installed");
+        let err = swap_into_place(&staging, &target, &old)
+            .await
+            .expect_err("no staging");
+        assert!(
+            err.to_string().contains("core"),
+            "error names the path: {err}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(target.join("keep.txt")).expect("restored"),
+            "installed"
+        );
         assert!(!old.exists());
     }
 
@@ -998,7 +1065,10 @@ mod tests {
         std::fs::create_dir_all(&paths.old).expect("mkdir");
         std::fs::write(paths.old.join("a.vtf"), "good").expect("write");
         paths.recover().await.expect("recover");
-        assert_eq!(std::fs::read_to_string(paths.enabled.join("a.vtf")).expect("read"), "good");
+        assert_eq!(
+            std::fs::read_to_string(paths.enabled.join("a.vtf")).expect("read"),
+            "good"
+        );
         assert!(!paths.old.exists());
         // Nothing to do when the pack is in place.
         paths.recover().await.expect("noop");
@@ -1013,9 +1083,13 @@ mod tests {
         }
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let log = Arc::clone(&seen);
-        let files = scan_disk(dir.path().to_path_buf(), CancellationToken::new(), move |d, t| {
-            log.lock().expect("lock").push((d, t));
-        })
+        let files = scan_disk(
+            dir.path().to_path_buf(),
+            CancellationToken::new(),
+            move |d, t| {
+                log.lock().expect("lock").push((d, t));
+            },
+        )
         .await
         .expect("scan");
         assert_eq!(files.len(), 3);
@@ -1032,7 +1106,11 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         assert!(hard_links_supported(dir.path().to_path_buf()).await);
         assert!(!hard_links_supported(dir.path().join("missing")).await);
-        assert_eq!(std::fs::read_dir(dir.path()).expect("read").count(), 0, "probe cleaned up");
+        assert_eq!(
+            std::fs::read_dir(dir.path()).expect("read").count(),
+            0,
+            "probe cleaned up"
+        );
     }
 
     #[tokio::test]

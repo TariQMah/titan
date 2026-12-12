@@ -118,7 +118,11 @@ pub async fn get_json<T: DeserializeOwned>(state: &AppState, path: &str) -> AppR
 /// `GET ${site}/api${path}` as a Server-Sent Events stream, resuming after
 /// `last_event_id`. The response comes back unchecked, so the caller can read
 /// the status and `Retry-After` itself.
-pub async fn open_event_stream(state: &AppState, path: &str, last_event_id: Option<&str>) -> reqwest::Result<Response> {
+pub async fn open_event_stream(
+    state: &AppState,
+    path: &str,
+    last_event_id: Option<&str>,
+) -> reqwest::Result<Response> {
     let (url, origin) = target(state, path).await;
     let mut request = state
         .http
@@ -132,14 +136,21 @@ pub async fn open_event_stream(state: &AppState, path: &str, last_event_id: Opti
 }
 
 /// Like [`get_json`], but refuses bodies larger than `max_bytes`.
-pub async fn get_json_limited<T: DeserializeOwned>(state: &AppState, path: &str, max_bytes: u64) -> AppResult<T> {
+pub async fn get_json_limited<T: DeserializeOwned>(
+    state: &AppState,
+    path: &str,
+    max_bytes: u64,
+) -> AppResult<T> {
     let (url, origin) = target(state, path).await;
     let request = authed(state, &origin, state.http.get(url)).await;
     let response = check(request.send().await?).await?;
     read_json_limited(response, max_bytes).await
 }
 
-pub async fn read_json_limited<T: DeserializeOwned>(response: Response, max_bytes: u64) -> AppResult<T> {
+pub async fn read_json_limited<T: DeserializeOwned>(
+    response: Response,
+    max_bytes: u64,
+) -> AppResult<T> {
     let too_large = || AppError::invalid(format!("response is larger than {max_bytes} bytes"));
     if response.content_length().is_some_and(|n| n > max_bytes) {
         return Err(too_large());

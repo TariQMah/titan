@@ -62,7 +62,9 @@ pub fn validate(path: &Path, source: &'static str) -> AppResult<Tf2Install> {
         .is_some_and(|n| n.eq_ignore_ascii_case("tf"))
         && path.join("gameinfo.txt").is_file()
     {
-        path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.to_path_buf())
+        path.parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| path.to_path_buf())
     } else {
         path.to_path_buf()
     };
@@ -73,7 +75,9 @@ pub fn validate(path: &Path, source: &'static str) -> AppResult<Tf2Install> {
     let parsed = steam::vdf::parse(&src)
         .map_err(|e| AppError::InvalidTf2Path(format!("gameinfo.txt: {e}")))?;
     if parsed.get("GameInfo").is_none() {
-        return Err(AppError::InvalidTf2Path("gameinfo.txt has no GameInfo block".into()));
+        return Err(AppError::InvalidTf2Path(
+            "gameinfo.txt has no GameInfo block".into(),
+        ));
     }
     let patch_version = std::fs::read_to_string(tf_dir.join("steam.inf"))
         .ok()
@@ -109,7 +113,12 @@ pub fn resolve(manual: Option<&Path>) -> AppResult<Tf2Install> {
 /// DOS device names that Windows maps to devices in any folder and with any
 /// extension (`nul.vtf`, `com1.vmt`): compared on the part before the first dot.
 pub fn is_reserved_device_name(segment: &str) -> bool {
-    let base = segment.split('.').next().unwrap_or(segment).trim_end().to_ascii_lowercase();
+    let base = segment
+        .split('.')
+        .next()
+        .unwrap_or(segment)
+        .trim_end()
+        .to_ascii_lowercase();
     match base.as_str() {
         "con" | "prn" | "aux" | "nul" | "conin$" | "conout$" | "clock$" => true,
         _ => {
@@ -149,8 +158,11 @@ mod tests {
             "\"GameInfo\" { game \"Team Fortress 2\" }",
         )
         .expect("write");
-        std::fs::write(game.join("tf/steam.inf"), "ClientVersion=1\nPatchVersion=9530000\n")
-            .expect("write");
+        std::fs::write(
+            game.join("tf/steam.inf"),
+            "ClientVersion=1\nPatchVersion=9530000\n",
+        )
+        .expect("write");
         game
     }
 
@@ -184,8 +196,8 @@ mod tests {
         assert!(is_plain_name(".hidden"));
         assert!(is_plain_name("console-hud"));
         for bad in [
-            "", ".", "..", "...", " ", ". .", "a/b", "a\\b", "C:x", "hud.", "hud ", " hud", "a*b", "a?b", "a|b",
-            "a\u{1}b", "con", "NUL.vtf", "com1.vmt", "LPT9", "aux.res",
+            "", ".", "..", "...", " ", ". .", "a/b", "a\\b", "C:x", "hud.", "hud ", " hud", "a*b",
+            "a?b", "a|b", "a\u{1}b", "con", "NUL.vtf", "com1.vmt", "LPT9", "aux.res",
         ] {
             assert!(!is_plain_name(bad), "{bad:?}");
         }
