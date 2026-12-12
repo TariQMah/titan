@@ -1,12 +1,21 @@
 "use client";
 
 import { cn } from "@hype/ui/lib/utils";
+import dynamic from "next/dynamic";
 import type { ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { isSubmitEnter } from "@/lib/keys";
 import type { ViewerItem } from "./media-viewer";
-import { MediaViewer } from "./media-viewer";
+
+/**
+ * The viewer is a chunk of its own, loaded when a picture is first opened:
+ * post HTML (news, legal pages, the forum) ships none of it up front.
+ */
+const LightboxViewer = dynamic(
+	() => import("./viewer-lightbox").then((m) => m.LightboxViewer),
+	{ ssr: false }
+);
 
 /** Emotes, icons and linked pictures stay as they are: only pictures open. */
 const SKIP = "img.emote, img.fm-emote, a img";
@@ -128,7 +137,7 @@ export function useHtmlImageViewer(
 		return null;
 	}
 	return (
-		<MediaViewer
+		<LightboxViewer
 			items={shown}
 			onOpenChange={setOpen}
 			onValueChange={setValue}
