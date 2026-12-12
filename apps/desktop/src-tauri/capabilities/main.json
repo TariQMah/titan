@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Permissions for the main window. App commands are listed one by one; plugins expose only the file dialogs and event listening (the UI never emits events).",
+  "description": "Permissions for the main window. App commands are listed one by one; plugins expose only the file dialogs and event listening (the UI never emits events). The window permissions are the caption buttons and drag area the UI draws when the native caption is off (Windows 10).",
   "windows": [
     "main"
   ],
@@ -13,6 +13,13 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-focused",
     "dialog:allow-open",
     "dialog:allow-save",
     "allow-get-settings",
@@ -45,6 +52,17 @@
     "allow-get-account",
     "allow-get-notifications",
     "allow-sign-out",
+    "allow-mark-notifications-read",
+    "allow-list-sessions",
+    "allow-revoke-session",
+    "allow-revoke-other-sessions",
+    "allow-open-site",
+    "allow-chat-channels",
+    "allow-chat-open",
+    "allow-chat-messages",
+    "allow-chat-send",
+    "allow-window-chrome",
+    "allow-set-window-chrome",
     "allow-update-status",
     "allow-check-for-update",
     "allow-install-update"

@@ -194,7 +194,7 @@ pub async fn restore_session(state: &AppState) {
 }
 
 /// True when the stored session belongs to the configured site.
-async fn has_session_for_site(state: &AppState) -> bool {
+pub(crate) async fn has_session_for_site(state: &AppState) -> bool {
     let origin = state.settings.read().await.site_origin();
     state.session.read().await.as_ref().is_some_and(|s| s.origin == origin)
 }
@@ -311,28 +311,6 @@ pub struct Account {
     pub level: serde_json::Value,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Notification {
-    /// The API sends `id` (`toNotificationDto`); `_id` is accepted for old
-    /// servers that still spread the document.
-    #[serde(alias = "_id")]
-    pub id: String,
-    pub title: String,
-    #[serde(default)]
-    pub message: String,
-    #[serde(default)]
-    pub category: String,
-    pub created_at: String,
-    #[serde(default)]
-    pub read: bool,
-}
-
-#[derive(Debug, Deserialize)]
-struct NotificationPage {
-    items: Vec<Notification>,
-}
-
 #[tauri::command]
 pub async fn start_sign_in(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     let settings = state.settings().await;
@@ -375,13 +353,12 @@ pub async fn get_account(state: State<'_, AppState>) -> AppResult<Option<Account
     }
 }
 
-#[tauri::command]
-pub async fn get_notifications(state: State<'_, AppState>) -> AppResult<Vec<Notification>> {
-    if !has_session_for_site(&state).await {
-        return Err(AppError::NotSignedIn);
-    }
-    let page: NotificationPage = api::get_json(&state, "/core/notifications?limit=10&unread=1").await?;
-    Ok(page.items)
+/// Forgets the local session (memory and keyring) and tells the UI.
+pub(crate) async fn forget_session(app: &AppHandle, state: &AppState) -> AppResult<()> {
+    *state.session.write().await = None;
+    keyring_delete().await?;
+    let _ = app.emit(EVENT_AUTH_CHANGED, false);
+    Ok(())
 }
 
 #[tauri::command]
@@ -392,10 +369,7 @@ pub async fn sign_out(app: AppHandle, state: State<'_, AppState>) -> AppResult<(
             log::warn!("server sign-out failed: {e}");
         }
     }
-    *state.session.write().await = None;
-    keyring_delete().await?;
-    let _ = app.emit(EVENT_AUTH_CHANGED, false);
-    Ok(())
+    forget_session(&app, &state).await
 }
 
 #[cfg(test)]
@@ -483,25 +457,6 @@ mod tests {
             let expired = std::sync::Mutex::new(Some(pending(old)));
             assert!(take_pending(&expired, STATE).is_none(), "expired");
         }
-    }
-
-    /// Recorded `GET /api/core/notifications?limit=2` body (demo seed).
-    const NOTIFICATIONS_BODY: &str = r#"{"items":[{"category":"activity","createdAt":"2026-10-25T22:58:01.123Z","href":null,"id":"6ade8b36c2f1a0b1c2d3e4f5","message":"liked your post","payload":{},"read":false,"sender":null,"title":"New like","type":"post-like","viewed":false},{"category":"market","createdAt":"2026-10-25T21:00:00.000Z","href":"/market","id":"6ade8b36c2f1a0b1c2d3e4f6","message":"","read":false,"title":"Item sold","type":"listing-sold","viewed":true}],"nextCursor":"eyJ2IjoxfQ"}"#;
-
-    #[test]
-    fn deserializes_the_notifications_api_body() {
-        let page: NotificationPage = serde_json::from_str(NOTIFICATIONS_BODY).expect("API body parses");
-        assert_eq!(page.items.len(), 2);
-        assert_eq!(page.items[0].id, "6ade8b36c2f1a0b1c2d3e4f5");
-        assert_eq!(page.items[0].title, "New like");
-        assert_eq!(page.items[1].category, "market");
-        // The UI receives camelCase `id` / `createdAt`.
-        let ui = serde_json::to_value(&page.items[0]).expect("serialize");
-        assert_eq!(ui["id"], "6ade8b36c2f1a0b1c2d3e4f5");
-        assert_eq!(ui["createdAt"], "2026-10-25T22:58:01.123Z");
-        // Legacy `_id` bodies still parse.
-        let legacy: Notification = serde_json::from_str(r#"{"_id":"a","title":"t","createdAt":"x"}"#).expect("legacy");
-        assert_eq!(legacy.id, "a");
     }
 
     #[test]

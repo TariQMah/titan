@@ -308,6 +308,31 @@ describe("request guards", () => {
 		expect(form.status).toBe(415);
 	});
 
+	test("csrf trusts the native apps' own origins", async () => {
+		for (const origin of ["titan-desktop://auth", "hype://"]) {
+			const res = await app.request("/api/core/notifications/read", {
+				body: JSON.stringify({ all: true }),
+				headers: {
+					"content-type": "application/json",
+					cookie: viewer.cookie,
+					origin,
+				},
+				method: "POST",
+			});
+			expect(res.status).toBe(200);
+		}
+		const other = await app.request("/api/core/notifications/read", {
+			body: JSON.stringify({ all: true }),
+			headers: {
+				"content-type": "application/json",
+				cookie: viewer.cookie,
+				origin: "other-app://auth",
+			},
+			method: "POST",
+		});
+		expect(await errorCode(other)).toBe("CSRF");
+	});
+
 	test("csrf exemption covers exactly the token-authenticated game routes", async () => {
 		const token = `Bearer gs_${"a".repeat(43)}`;
 		// Game server route + server token (even with a stray cookie): no CSRF

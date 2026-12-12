@@ -398,6 +398,16 @@ function originOf(value: string | null | undefined): string | null {
 }
 
 /**
+ * `trustedOrigins` as `originOf` reads a request: a native origin keeps only
+ * its scheme (`titan-desktop://auth` → `titan-desktop://`), so Titan Desktop's
+ * `Origin: titan-desktop://auth` passes like the app's `hype://`. A web page
+ * cannot send a custom-scheme Origin.
+ */
+const csrfOrigins = new Set(
+	[...trustedOrigins].map((origin) => originOf(origin) ?? origin)
+);
+
+/**
  * CSRF protection for state-changing requests (applied to /api/* except
  * /api/auth/*, which Better Auth protects itself):
  * - Origin (or Referer, or Better Auth's `expo-origin`) must be a trusted origin;
@@ -431,7 +441,7 @@ export const csrf = createMiddleware<AppEnv>((c, next) => {
 		originOf(headers.get("origin")) ??
 		originOf(headers.get("referer")) ??
 		originOf(headers.get("expo-origin"));
-	if (!(origin && trustedOrigins.has(origin))) {
+	if (!(origin && csrfOrigins.has(origin))) {
 		throw new HttpError(403, "CSRF", "Untrusted origin");
 	}
 	const contentType = headers.get("content-type");

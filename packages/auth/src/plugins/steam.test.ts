@@ -216,6 +216,52 @@ describe("desktop code exchange", () => {
 	});
 });
 
+describe("desktop sign-in from a browser already signed in to titan.tf", () => {
+	const desktopQuery = {
+		callbackURL: DESKTOP_CALLBACK,
+		codeChallenge: pkceChallenge(VERIFIER),
+		codeChallengeMethod: "S256",
+	};
+	const start = (auth: Auth, query: Record<string, string>, cookie: string) =>
+		auth.handler(
+			new Request(
+				`${BASE}/api/auth/steam/sign-in?${new URLSearchParams(query)}`,
+				{ headers: { cookie } }
+			)
+		);
+
+	test("skips Steam and asks to continue as the signed-in account", async () => {
+		const auth = createTestAuth();
+		const web = await signIn(auth, { callbackURL: "/" });
+		expect(web.status).toBe(302);
+		const cookie = cookiesOf(web);
+		expect(cookie).toContain(".session_token=");
+
+		const res = await start(auth, desktopQuery, cookie);
+		const html = await res.clone().text();
+		expect(html).toContain("Use another Steam account");
+		expect(html).toContain("prompt=login");
+		const target = new URL(await confirmTarget(res));
+		expect(target.searchParams.get("state")).toBe("0123456789abcdef");
+		const ok = await exchange(auth, target.searchParams.get("code") ?? "", VERIFIER);
+		expect(ok.status).toBe(200);
+		expect(cookiesOf(ok)).toContain(".session_token=");
+	});
+
+	test("prompt=login, a missing challenge or no session keep the Steam flow", async () => {
+		const auth = createTestAuth();
+		const cookie = cookiesOf(await signIn(auth, { callbackURL: "/" }));
+		const forced = await start(auth, { ...desktopQuery, prompt: "login" }, cookie);
+		expect(forced.status).toBe(302);
+		expect(forced.headers.get("location")).toStartWith(STEAM_OPENID_ENDPOINT);
+		const noChallenge = await start(auth, { callbackURL: DESKTOP_CALLBACK }, cookie);
+		expect(noChallenge.status).toBe(400);
+		const signedOut = await start(auth, desktopQuery, "");
+		expect(signedOut.status).toBe(302);
+		expect(signedOut.headers.get("location")).toStartWith(STEAM_OPENID_ENDPOINT);
+	});
+});
+
 async function appCode(auth: Auth): Promise<string> {
 	const res = await signIn(auth, {
 		callbackURL: APP_CALLBACK,

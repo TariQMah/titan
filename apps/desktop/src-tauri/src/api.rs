@@ -168,9 +168,83 @@ pub async fn post_json(state: &AppState, path: &str, body: &serde_json::Value) -
     Ok(())
 }
 
+/// Header the API's `idempotent()` routes read: a retry with the same key is
+/// answered from the first attempt instead of running twice.
+pub const IDEMPOTENCY_HEADER: &str = "idempotency-key";
+
+/// Largest JSON body read from the account and chat endpoints.
+pub const MAX_JSON_BYTES: u64 = 4 * 1024 * 1024;
+
+/// A random RFC 4122 version 4 UUID (the API's idempotency key format).
+pub fn new_idempotency_key() -> String {
+    let mut bytes = [0u8; 16];
+    if getrandom::fill(&mut bytes).is_err() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default();
+        bytes = nanos.to_le_bytes();
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex = hex::encode(bytes);
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    )
+}
+
+/// True for a key in the shape [`new_idempotency_key`] makes (lowercase or
+/// uppercase hex UUID), so a key from the UI can be forwarded as is.
+pub fn is_idempotency_key(key: &str) -> bool {
+    key.len() == 36
+        && key.char_indices().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => c == '-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
+/// A mutating call (`POST`, `PATCH`, `DELETE`) with the desktop origin and an
+/// idempotency key; the JSON answer is read (at most [`MAX_JSON_BYTES`]).
+pub async fn send_json<T: DeserializeOwned>(
+    state: &AppState,
+    method: reqwest::Method,
+    path: &str,
+    body: Option<&serde_json::Value>,
+    idempotency_key: &str,
+) -> AppResult<T> {
+    let (url, origin) = target(state, path).await;
+    let mut request = authed(state, &origin, state.http.request(method, url))
+        .await
+        .header("origin", crate::auth::DEEP_LINK_ORIGIN)
+        .header(IDEMPOTENCY_HEADER, idempotency_key);
+    if let Some(body) = body {
+        request = request.json(body);
+    }
+    let response = check(request.send().await?).await?;
+    read_json_limited(response, MAX_JSON_BYTES).await
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{error_parts, new_request_id};
+    use super::{error_parts, is_idempotency_key, new_idempotency_key, new_request_id};
+
+    #[test]
+    fn idempotency_keys_are_v4_uuids() {
+        let a = new_idempotency_key();
+        assert_ne!(a, new_idempotency_key());
+        assert!(is_idempotency_key(&a));
+        assert_eq!(&a[14..15], "4");
+        assert!(matches!(&a[19..20], "8" | "9" | "a" | "b"));
+        assert!(is_idempotency_key("0B2F4C7E-1D3A-4E5F-9A8B-7C6D5E4F3A2B"));
+        assert!(!is_idempotency_key("not-a-key"));
+        assert!(!is_idempotency_key("0b2f4c7e-1d3a-4e5f-9a8b-7c6d5e4f3a2\n"));
+        assert!(!is_idempotency_key("0b2f4c7e11d3a-4e5f-9a8b-7c6d5e4f3a2b"));
+    }
     use reqwest::StatusCode;
 
     #[test]

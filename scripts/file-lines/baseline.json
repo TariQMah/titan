@@ -1,6 +1,5 @@
 {
   ".github/workflows/ci.yml": 783,
-  "apps/desktop/src-tauri/src/auth.rs": 517,
   "apps/desktop/src-tauri/src/content/download.rs": 500,
   "apps/desktop/src-tauri/src/content/mod.rs": 1058,
   "apps/desktop/src-tauri/src/custom/backup.rs": 772,
@@ -37,7 +36,7 @@
   "docs/game/ARCHITECTURE.md": 2640,
   "game/tf/addons/sourcemod/scripting/titan-api/outbox.sp": 750,
   "game/tf/addons/sourcemod/scripting/titan-api/sync.sp": 1062,
-  "packages/auth/src/plugins/steam.ts": 807,
+  "packages/auth/src/plugins/steam.ts": 743,
   "packages/db/src/models/core.ts": 764,
   "packages/db/src/models/servers.ts": 565,
   "packages/db/src/models/workshop.ts": 609,

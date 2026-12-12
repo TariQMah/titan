@@ -8,10 +8,15 @@
 //! - `launcher` server list, favorites, steam:// connect + launch
 //! - `live`     live update stream (`GET /api/live`) handed to the webview
 //! - `auth`     Sign in with Steam via deep link, session in the OS keyring
+//! - `account`  notifications, signed-in devices, site links
+//! - `chat`     Titan chat (channels, messages, send)
+//! - `window_chrome` caption that blends into the app (Orchard's approach)
 //! - `tray`, `updater`, `settings`, `commands` (settings / detection / app info)
 
+pub mod account;
 pub mod api;
 pub mod auth;
+pub mod chat;
 pub mod commands;
 pub mod content;
 pub mod custom;
@@ -25,6 +30,7 @@ pub mod steam;
 pub mod tf2;
 pub mod tray;
 pub mod updater;
+pub mod window_chrome;
 
 use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -64,6 +70,14 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(updater::UpdaterSlot::default());
 
     tray::init(app.handle(), &favorites)?;
+    match app.get_webview_window("main") {
+        Some(window) => {
+            window_chrome::init(&window);
+        }
+        None => {
+            app.manage(window_chrome::ChromeSlot(window_chrome::CaptionMode::Native));
+        }
+    }
 
     // Deep links: register the scheme at runtime on Windows/Linux (needed in
     // dev and for AppImage); macOS registers via the bundle's Info.plist.
@@ -164,8 +178,19 @@ pub fn run() {
             launcher::toggle_favorite,
             auth::start_sign_in,
             auth::get_account,
-            auth::get_notifications,
+            account::get_notifications,
             auth::sign_out,
+            account::mark_notifications_read,
+            account::list_sessions,
+            account::revoke_session,
+            account::revoke_other_sessions,
+            account::open_site,
+            chat::chat_channels,
+            chat::chat_open,
+            chat::chat_messages,
+            chat::chat_send,
+            window_chrome::window_chrome,
+            window_chrome::set_window_chrome,
             updater::update_status,
             updater::check_for_update,
             updater::install_update,

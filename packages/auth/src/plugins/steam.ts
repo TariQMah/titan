@@ -45,12 +45,14 @@ import {
 	APIError,
 	createAuthEndpoint,
 	createAuthMiddleware,
+	getSessionFromCtx,
 } from "better-auth/api";
 import { expireCookie, setSessionCookie } from "better-auth/cookies";
 import { generateRandomString, makeSignature } from "better-auth/crypto";
 import { z } from "zod";
 
 import { signBanToken } from "../lib/ban-token";
+import { nativeConfirmPage, schemeOf } from "./steam-confirm-page";
 import type { OpenIdFields } from "./steam-openid-fields";
 import {
 	checkAuthenticationBody,
@@ -58,6 +60,8 @@ import {
 } from "./steam-openid-fields";
 import type { SteamUser } from "./steam-user";
 import { findOrCreateSteamUser } from "./steam-user";
+
+export { NATIVE_APP_NAMES, nativeConfirmPage } from "./steam-confirm-page";
 
 export const STEAM_OPENID_ENDPOINT = "https://steamcommunity.com/openid/login";
 const OPENID_NS = "http://specs.openid.net/auth/2.0";
@@ -69,6 +73,7 @@ const STATE_TTL_SECONDS = 600;
 const STATE_PREFIX = "steam-openid:";
 const STATE_COOKIE = "steam_state";
 const CALLBACK_PATH = "/steam/callback";
+const SIGN_IN_PATH = "/steam/sign-in";
 const EXCHANGE_PATH = "/steam/exchange";
 const DESKTOP_EXCHANGE_PATH = "/steam/desktop/exchange";
 const CODE_PREFIX = "steam-desktop-code:";
@@ -152,6 +157,8 @@ const signInQuerySchema = z.object({
 	codeChallenge: z.string().regex(CHALLENGE_RE).optional(),
 	codeChallengeMethod: z.literal("S256").optional(),
 	errorCallbackURL: z.string().max(2048).optional(),
+	/** `login`: always go through Steam, even with a titan.tf session. */
+	prompt: z.literal("login").optional(),
 });
 
 const exchangeBodySchema = z.object({
@@ -183,15 +190,6 @@ function parseStoredCode(value: string): StoredCode | null {
 	}
 }
 
-/** The URL's scheme (`titan-desktop:`), lower-cased, or null for relative URLs. */
-function schemeOf(url: string): string | null {
-	const index = url.indexOf(":");
-	if (index <= 0 || url.startsWith("/")) {
-		return null;
-	}
-	return url.slice(0, index + 1).toLowerCase();
-}
-
 /**
  * True for native deep links (`hype:`, `titan-desktop:`, `exp:` …): every
  * scheme other than http(s). These must use the PKCE code exchange.
@@ -208,75 +206,6 @@ function withParams(url: string, params: Record<string, string>): string {
 		target.searchParams.set(key, value);
 	}
 	return target.toString();
-}
-
-/** Names shown on the confirmation page for known native callback schemes. */
-export const NATIVE_APP_NAMES: Record<string, string> = {
-	"exp:": "Expo Go (development build)",
-	"hype:": "the titan.tf app",
-	"titan-desktop:": "Titan Desktop",
-};
-
-const HTML_ESCAPES: Record<string, string> = {
-	'"': "&quot;",
-	"&": "&amp;",
-	"'": "&#39;",
-	"<": "&lt;",
-	">": "&gt;",
-};
-
-const escapeHtml = (text: string) =>
-	text.replace(/[&<>"']/gu, (ch) => HTML_ESCAPES[ch] ?? ch);
-
-/**
- * Confirmation page shown before a custom-scheme redirect (RFC 8252 §8.6: a
- * custom scheme is not proof of which app receives the code). Names the
- * account and the app; nothing is handed to the app until the user taps.
- */
-export function nativeConfirmPage(input: {
-	account: { image?: string | null; name: string; steamId: string };
-	cancelURL: string;
-	continueURL: string;
-}): Response {
-	const scheme = schemeOf(input.continueURL) ?? "";
-	const app = NATIVE_APP_NAMES[scheme] ?? `an app (${scheme}//)`;
-	const image = input.account.image?.startsWith("https://")
-		? `<img src="${escapeHtml(input.account.image)}" alt="" width="64" height="64">`
-		: "";
-	const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>Continue sign-in</title>
-<style>
-body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#000;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center}
-main{max-width:420px;padding:24px;text-align:center}
-img{border-radius:50%}
-.warn{color:#bbb;font-size:14px}
-a{display:block;margin:12px 0;padding:12px;border-radius:8px;text-decoration:none;font-weight:600}
-.go{background:#fff;color:#000}.no{color:#fff;border:1px solid #444}
-</style></head>
-<body><main>
-${image}
-<h1>Sign in to ${escapeHtml(app)}?</h1>
-<p>You are signing in as <strong>${escapeHtml(input.account.name)}</strong> (Steam ${escapeHtml(input.account.steamId)}).</p>
-<p class="warn">Only continue if you started this sign-in yourself from ${escapeHtml(app)} on this device. If you did not, cancel: another app may be trying to sign in to your account.</p>
-<a class="go" href="${escapeHtml(input.continueURL)}" rel="noreferrer">Continue</a>
-<a class="no" href="${escapeHtml(input.cancelURL)}" rel="noreferrer">Cancel</a>
-</main></body></html>`;
-	return new Response(html, {
-		headers: {
-			"cache-control": "no-store",
-			"content-security-policy":
-				"default-src 'none'; style-src 'unsafe-inline'; img-src https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-			"content-type": "text/html; charset=utf-8",
-			pragma: "no-cache",
-			"referrer-policy": "no-referrer",
-			"x-content-type-options": "nosniff",
-			"x-frame-options": "DENY",
-		},
-		status: 200,
-	});
 }
 
 async function fetchPlayerSummary(
@@ -432,6 +361,7 @@ async function handOffCode(
 		codeChallenge: string;
 		steamId: string;
 		stored: StoredState;
+		switchURL?: string;
 		user: SteamUser;
 	}
 ) {
@@ -454,6 +384,56 @@ async function handOffCode(
 		account: { image: user.image, name: user.name, steamId: input.steamId },
 		cancelURL: withParams(stored.errorCallbackURL, { error: "access_denied" }),
 		continueURL,
+		switchURL: input.switchURL,
+	});
+}
+
+/**
+ * Native sign-in from a browser that already holds a titan.tf session: no
+ * Steam round trip, straight to the same confirmation page for that account
+ * (the user still taps Continue, and the code still needs the app's PKCE
+ * verifier). `prompt=login`, a web callback, an account without a SteamID or
+ * no session keep the Steam flow.
+ */
+async function signedInHandOff(
+	ctx: Ctx,
+	input: z.infer<typeof signInQuerySchema>
+) {
+	const { callbackURL, codeChallenge } = input;
+	if (
+		input.prompt === "login" ||
+		!(callbackURL && isCustomScheme(callbackURL)) ||
+		!(codeChallenge && input.codeChallengeMethod === "S256")
+	) {
+		return null;
+	}
+	const errorCallbackURL = input.errorCallbackURL || callbackURL;
+	assertTrusted(ctx, callbackURL, "callbackURL");
+	assertTrusted(ctx, errorCallbackURL, "errorCallbackURL");
+	const session = await getSessionFromCtx(ctx).catch(() => null);
+	const user = session?.user as SteamUser | undefined;
+	const steamId = user?.steamId;
+	if (!(user && typeof steamId === "string")) {
+		return null;
+	}
+	const switchURL = new URL(
+		`${ctx.context.baseURL}${SIGN_IN_PATH}`,
+		ctx.context.baseURL
+	);
+	for (const [key, value] of Object.entries({
+		...input,
+		prompt: "login",
+	})) {
+		if (value) {
+			switchURL.searchParams.set(key, value);
+		}
+	}
+	return handOffCode(ctx, {
+		codeChallenge,
+		steamId,
+		stored: { callbackURL, codeChallenge, errorCallbackURL },
+		switchURL: switchURL.toString(),
+		user,
 	});
 }
 
@@ -711,9 +691,13 @@ export const steam = (options: SteamPluginOptions = {}) => {
 			),
 			/** Browser navigation entry point: 302 to Steam. */
 			steamSignInRedirect: createAuthEndpoint(
-				"/steam/sign-in",
+				SIGN_IN_PATH,
 				{ method: "GET", query: signInQuerySchema },
 				async (ctx) => {
+					const signedIn = await signedInHandOff(ctx, ctx.query);
+					if (signedIn) {
+						return signedIn;
+					}
 					const url = await begin(ctx, ctx.query);
 					throw ctx.redirect(url);
 				}
