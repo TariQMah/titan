@@ -1,0 +1,9 @@
+#cloud-config
+# titan TF2 server from zero (game/server/README.md). Pass as VM custom data, for example
+#   az vm create ... --image Canonical:0001-com-ubuntu-server-jammy:22_04-lts-gen2:latest --custom-data cloud-init.yml
+# Optional per-server files: add them under write_files before setup runs (kept off git):
+#   /etc/titan/server.env                 settings (defaults are written when missing)
+#   /etc/titan/mapcycle.txt               rotation
+#   /srv/titan/admins/titan-admins.list   SourceMod admins, one SteamID64 per line
+runcmd:
+  - [bash, -c, "set -o pipefail; curl -fsSL https://raw.githubusercontent.com/titantf/titan/main/game/server/setup.sh | bash >> /var/log/titan-setup.log 2>&1"]

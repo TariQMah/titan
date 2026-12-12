@@ -51,9 +51,9 @@ Compiled plugins land in `build/game/plugins/` (gitignored). CI:
 `.github/workflows/game.yml` (compile, lint, the titan-api SQLite gate and the
 generated-docs drift check). While GitHub Actions cannot run, its `titan-plugins`
 artifact is not available: build on Linux with the pinned compiler
-(`scripts/vendor.sh fetch compiler`, then `scripts/compile.sh`), as
-`docs/ops/game-servers.md` §1 shows. Nothing is deployed automatically: installing and
-updating a server is the runbook `docs/ops/game-servers.md`.
+(`scripts/vendor.sh fetch compiler`, then `scripts/compile.sh`), which is what
+[`server/setup.sh`](server/setup.sh) does on each server. Installing and updating a server is
+that one script: [`server/README.md`](server/README.md).
 Generated references: [convars](../docs/game/CONVARS.md),
 [staff commands](../docs/ops/staff-commands.md) and the player commands page
 (`bun run docs:gen`).
@@ -124,8 +124,8 @@ native bool Law_Progress(int client, int client2, const char[] code, int points 
 
 The legacy `install.sh` / `build.sh` / `package.sh` / `content.sh` / `version.sh` and the
 `.github-legacy/` workflows were removed (git history keeps them). There is no deploy packager:
-servers are installed and updated by hand from the `compile.sh` output and the explicit file list
-of `docs/ops/game-servers.md`, never by copying the whole
+servers are installed and updated by [`server/setup.sh`](server/setup.sh), which compiles the
+plugins on the server with the pinned compiler and copies an explicit file list, never the whole
 `configs/` directory.
 
 ## Licensing
