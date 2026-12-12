@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Permissions for the main window. App commands are listed one by one; plugins expose only the file dialogs and event listening (the UI never emits events). The window permissions are the caption buttons and drag area the UI draws when the native caption is off (Windows 10).",
+  "description": "Permissions for the main window. App commands are listed one by one; plugins expose only the file dialogs and event listening (the UI never emits events). The window permissions are the caption buttons and drag areas the UI draws when the native caption is off (Windows 10) or transparent (macOS).",
   "windows": [
     "main"
   ],

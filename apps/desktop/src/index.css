@@ -151,8 +151,13 @@ textarea,
 	color: #fff;
 	background: #e81123;
 }
+.ln-caption-glyph {
+	font-family: "Segoe MDL2 Assets", "Segoe Fluent Icons", sans-serif;
+	font-size: 10px;
+	line-height: 1;
+}
 /* An inactive window dims its glyphs until they are hovered. */
-[data-window-focused="false"] .ln-caption-btn:not(:hover) svg {
+[data-window-focused="false"] .ln-caption-btn:not(:hover) .ln-caption-glyph {
 	opacity: 0.45;
 }
 

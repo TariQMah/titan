@@ -9,9 +9,14 @@
 //!   it and the UI draws its own caption strip with the three buttons
 //!   (`src/components/title-bar.tsx`); dragging, Aero snap and double-click
 //!   go through Windows itself (`startDragging`).
-//! - macOS and Linux keep their native title bar, following the app theme.
+//! - macOS: the title bar is transparent over the app (`titleBarStyle:
+//!   Overlay`, `hiddenTitle` and `trafficLightPosition` in tauri.conf.json),
+//!   so the traffic lights sit on the sidebar; the UI leaves room for them and
+//!   makes the top strip a drag region.
+//! - Linux keeps its native title bar, following the app theme.
 //!
-//! `TITAN_CAPTION=custom|tinted|native` forces a mode (tests, screenshots).
+//! `TITAN_CAPTION=custom|tinted|native` forces a mode on Windows (tests,
+//! screenshots).
 
 use serde::Serialize;
 use tauri::{Manager, Runtime, State, Theme, WebviewWindow};
@@ -23,7 +28,9 @@ pub enum CaptionMode {
     Tinted,
     /// No native caption: the UI draws it (Windows 10).
     Custom,
-    /// The platform's own title bar.
+    /// macOS: transparent title bar, traffic lights over the sidebar.
+    Overlay,
+    /// The platform's own title bar (Linux).
     Native,
 }
 
@@ -34,7 +41,11 @@ pub struct ChromeSlot(pub CaptionMode);
 pub const FIRST_TINTABLE_BUILD: u32 = 22000;
 
 /// Mode for this platform / Windows build, unless `forced` names one.
-pub fn choose_mode(windows_build: Option<u32>, forced: Option<&str>) -> CaptionMode {
+/// macOS always overlays: its title bar style is fixed in tauri.conf.json.
+pub fn choose_mode(windows_build: Option<u32>, macos: bool, forced: Option<&str>) -> CaptionMode {
+    if macos {
+        return CaptionMode::Overlay;
+    }
     match forced.map(str::trim) {
         Some("custom") if windows_build.is_some() => return CaptionMode::Custom,
         Some("tinted") if windows_build.is_some_and(|b| b >= FIRST_TINTABLE_BUILD) => return CaptionMode::Tinted,
@@ -81,6 +92,9 @@ mod dwm {
     pub const DWMWA_CAPTION_COLOR: u32 = 35;
     pub const DWMWA_TEXT_COLOR: u32 = 36;
     pub const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    pub const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    /// `DWMWCP_ROUND`: the Windows 11 rounded corners.
+    pub const DWMWCP_ROUND: u32 = 2;
     pub const DWMWA_COLOR_NONE: u32 = 0xFFFF_FFFE;
     const WTA_NONCLIENT: i32 = 1;
     const WTNCA_NODRAWCAPTION: u32 = 0x1;
@@ -149,7 +163,7 @@ mod dwm {
 /// Picks the caption mode and prepares the main window for it (setup).
 pub fn init<R: Runtime>(window: &WebviewWindow<R>) -> CaptionMode {
     let forced = std::env::var("TITAN_CAPTION").ok();
-    let mode = choose_mode(windows_build(), forced.as_deref());
+    let mode = choose_mode(windows_build(), cfg!(target_os = "macos"), forced.as_deref());
     match mode {
         CaptionMode::Custom => {
             if let Err(e) = window.set_decorations(false) {
@@ -166,9 +180,12 @@ pub fn init<R: Runtime>(window: &WebviewWindow<R>) -> CaptionMode {
                 if !dwm::hide_caption_text_and_icon(hwnd.0) {
                     log::debug!("caption text could not be hidden");
                 }
+                if !dwm::set_u32(hwnd.0, dwm::DWMWA_WINDOW_CORNER_PREFERENCE, dwm::DWMWCP_ROUND) {
+                    log::debug!("DWM refused the corner preference");
+                }
             }
         }
-        CaptionMode::Native => {}
+        CaptionMode::Overlay | CaptionMode::Native => {}
     }
     window.manage(ChromeSlot(mode));
     log::info!("window caption: {mode:?}");
@@ -230,19 +247,26 @@ mod tests {
 
     #[test]
     fn mode_follows_the_windows_build() {
-        assert_eq!(choose_mode(Some(26100), None), CaptionMode::Tinted);
-        assert_eq!(choose_mode(Some(22000), None), CaptionMode::Tinted);
-        assert_eq!(choose_mode(Some(19045), None), CaptionMode::Custom);
-        assert_eq!(choose_mode(None, None), CaptionMode::Native);
+        assert_eq!(choose_mode(Some(26100), false, None), CaptionMode::Tinted);
+        assert_eq!(choose_mode(Some(22000), false, None), CaptionMode::Tinted);
+        assert_eq!(choose_mode(Some(19045), false, None), CaptionMode::Custom);
+        assert_eq!(choose_mode(None, false, None), CaptionMode::Native);
+    }
+
+    #[test]
+    fn macos_always_overlays_the_title_bar() {
+        assert_eq!(choose_mode(None, true, None), CaptionMode::Overlay);
+        assert_eq!(choose_mode(None, true, Some("native")), CaptionMode::Overlay);
+        assert_eq!(choose_mode(None, false, Some("overlay")), CaptionMode::Native);
     }
 
     #[test]
     fn a_forced_mode_needs_a_platform_that_can_draw_it() {
-        assert_eq!(choose_mode(Some(26100), Some("custom")), CaptionMode::Custom);
-        assert_eq!(choose_mode(Some(26100), Some("native")), CaptionMode::Native);
-        assert_eq!(choose_mode(Some(19045), Some("tinted")), CaptionMode::Custom);
-        assert_eq!(choose_mode(None, Some("custom")), CaptionMode::Native);
-        assert_eq!(choose_mode(Some(26100), Some("bogus")), CaptionMode::Tinted);
+        assert_eq!(choose_mode(Some(26100), false, Some("custom")), CaptionMode::Custom);
+        assert_eq!(choose_mode(Some(26100), false, Some("native")), CaptionMode::Native);
+        assert_eq!(choose_mode(Some(19045), false, Some("tinted")), CaptionMode::Custom);
+        assert_eq!(choose_mode(None, false, Some("custom")), CaptionMode::Native);
+        assert_eq!(choose_mode(Some(26100), false, Some("bogus")), CaptionMode::Tinted);
     }
 
     #[test]

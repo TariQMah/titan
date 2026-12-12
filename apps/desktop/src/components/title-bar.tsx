@@ -1,7 +1,7 @@
 // The window caption the UI draws itself where the platform can't tint its
 // own (Windows 10, `window_chrome` = "custom"): a drag strip in the frame
-// colour with Windows-style 46×32 minimise / maximise / close buttons, like
-// Orchard's caption. Double-clicking the strip maximises (Tauri's drag
+// colour with Windows-style 46×32 minimise / maximise / close buttons and
+// the system's own Segoe MDL2 glyphs, like Orchard's caption. Double-clicking the strip maximises (Tauri's drag
 // region handles it).
 import type { Window as AppWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
@@ -51,14 +51,21 @@ function useWindowState() {
 	return { focused, maximized, setMaximized };
 }
 
+/** Segoe MDL2 Assets code points of the Windows caption buttons. */
 const GLYPH = {
-	className: "size-2.5",
-	fill: "none",
-	shapeRendering: "crispEdges",
-	stroke: "currentColor",
-	strokeWidth: 1,
-	viewBox: "0 0 10 10",
+	close: "\uE8BB",
+	maximize: "\uE922",
+	minimize: "\uE921",
+	restore: "\uE923",
 } as const;
+
+function Glyph({ code }: { code: string }) {
+	return (
+		<span aria-hidden className="ln-caption-glyph">
+			{code}
+		</span>
+	);
+}
 
 export function TitleBar() {
 	const { focused, maximized, setMaximized } = useWindowState();
@@ -78,9 +85,7 @@ export function TitleBar() {
 				onClick={() => run((win) => win.minimize())}
 				type="button"
 			>
-				<svg aria-hidden {...GLYPH}>
-					<path d="M0 5.5h10" />
-				</svg>
+				<Glyph code={GLYPH.minimize} />
 			</button>
 			<button
 				aria-label={maximized ? "Restore" : "Maximise"}
@@ -92,16 +97,7 @@ export function TitleBar() {
 				}
 				type="button"
 			>
-				{maximized ? (
-					<svg aria-hidden {...GLYPH}>
-						<path d="M2.5 2.5V.5h7v7h-2" />
-						<rect height="7" width="7" x=".5" y="2.5" />
-					</svg>
-				) : (
-					<svg aria-hidden {...GLYPH}>
-						<rect height="9" width="9" x=".5" y=".5" />
-					</svg>
-				)}
+				<Glyph code={maximized ? GLYPH.restore : GLYPH.maximize} />
 			</button>
 			<button
 				aria-label="Close"
@@ -109,9 +105,7 @@ export function TitleBar() {
 				onClick={() => run((win) => win.close())}
 				type="button"
 			>
-				<svg aria-hidden {...GLYPH}>
-					<path d="M.5.5l9 9M9.5.5l-9 9" shapeRendering="geometricPrecision" />
-				</svg>
+				<Glyph code={GLYPH.close} />
 			</button>
 		</div>
 	);

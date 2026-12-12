@@ -237,7 +237,7 @@ export interface SessionList {
  * caption painted in the app's colours, `custom` = the UI draws the caption
  * (Windows 10), `native` = the platform's own title bar.
  */
-export type CaptionMode = "tinted" | "custom" | "native";
+export type CaptionMode = "tinted" | "custom" | "overlay" | "native";
 
 export interface AppInfo {
 	arch: string;

@@ -32,6 +32,7 @@ import {
 } from "./lib/queries";
 import { call, errorCode, errorMessage, isTauri } from "./lib/tauri";
 import { useTheme } from "./lib/theme";
+import type { CaptionMode } from "./lib/types";
 import { useCaptionMode, useWindowChromeSync } from "./lib/window-chrome";
 import { AccountPage } from "./pages/account";
 import { ChatPage } from "./pages/chat";
@@ -119,6 +120,17 @@ function GameStatus() {
 	);
 }
 
+/**
+ * Sidebar top padding per caption mode: the Windows 11 caption already gives
+ * the air, macOS leaves 44 px for the traffic lights.
+ */
+const SIDEBAR_TOP: Record<CaptionMode, string> = {
+	custom: "pt-6",
+	native: "pt-6",
+	overlay: "pt-11",
+	tinted: "pt-2",
+};
+
 export function App() {
 	const [page, setPage] = useState<PageId>(initialPage);
 	const { resolvedTheme, setTheme } = useTheme();
@@ -179,7 +191,7 @@ export function App() {
 					<div
 						className={cn(
 							"flex items-center gap-2.5 px-5 pb-5 [&_*]:pointer-events-none",
-							caption === "tinted" ? "pt-2" : "pt-6"
+							SIDEBAR_TOP[caption]
 						)}
 						data-tauri-drag-region
 					>
@@ -263,6 +275,11 @@ export function App() {
 					)}
 				>
 					{caption === "custom" ? <TitleBar /> : null}
+					{caption === "overlay" ? (
+						// macOS: the strip above the panel moves the window, like
+						// the title bar the overlay replaces.
+						<div className="h-8 shrink-0" data-tauri-drag-region />
+					) : null}
 					<main className="ln-main bg-background mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 						{page === "content" && <ContentPage />}
 						{page === "custom" && <CustomPage />}
