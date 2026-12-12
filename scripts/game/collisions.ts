@@ -20,9 +20,10 @@
  * Sources: the titan-* plugins of game/plugins.txt (static parse shared with
  * scripts/game/docs-gen.ts, plus RegServerCmd/CreateNative/RegPluginLibrary)
  * and every ENABLED vendored .smx of game/vendor/plugins.json (bytecode: the
- * string argument pushed right before `sysreq.n <native>`; plugins compiled
- * by an old spcomp fall back to a string-table scan and are marked "approx";
- * without the binary, its game/vendor/plugins-bytecode.json record).
+ * name argument of each `sysreq.n <native>`, followed through wrapper
+ * functions, see scripts/game/smx-regs.ts; plugins compiled by an old spcomp
+ * fall back to a string-table scan and are marked "approx"; without the
+ * binary, its game/vendor/plugins-bytecode.json record).
  *
  *   bun scripts/game/collisions.ts           # report, exit 1 on any collision
  *   bun scripts/game/collisions.ts --json    # machine-readable
@@ -39,7 +40,6 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { inflateSync } from "node:zlib";
 
 import {
 	literal,
@@ -54,20 +54,9 @@ import {
 	providedPlugins,
 	ROOT,
 } from "./plugin-deps";
+import type { Kind, Reg } from "./smx-regs";
+import { smxRegs } from "./smx-regs";
 import { manifestEntries, vendoredDeps, vendoredRegs } from "./vendored-record";
-
-type Kind = "command" | "convar" | "native" | "library" | "autoexec";
-
-interface Reg {
-	approx?: boolean;
-	/** Extra detail: admin flag, callback, conditional… */
-	detail: string;
-	kind: Kind;
-	name: string;
-	plugin: string;
-	/** file:line, or `bytecode` for vendored binaries. */
-	where: string;
-}
 
 /* ------------------------------ titan sources ----------------------------- */
 
@@ -143,185 +132,7 @@ function titanRegs(pluginSource: string): Reg[] {
 
 /* ----------------------------- vendored .smx ------------------------------ */
 
-const SYSREQ_N = 135; // smx-v1-opcodes.h OP_SYSREQ_N
-const BYTECODE_NATIVES: Record<string, Kind> = {
-	RegConsoleCmd: "command",
-	RegAdminCmd: "command",
-	RegServerCmd: "command",
-	CreateConVar: "convar",
-	CreateNative: "native",
-	RegPluginLibrary: "library",
-	AutoExecConfig: "autoexec",
-};
-const VENDOR_PREFIX_RE = /^vendor:/u;
 const EXT_SUFFIX_RE = /\.ext(?:\..*)?$/u;
-const CMD_NAME_RE = /^[A-Za-z0-9_+\-.]+$/u;
-const PRINTABLE_RE = /^[\x20-\x7e\t\n]+$/u;
-const OLD_STRING_RE = /^sm_[a-z0-9_]+$/u;
-
-interface Smx {
-	cells: Uint32Array;
-	/** `__ext_*` / `__pl_*` dependencies: file + required flag. */
-	deps: {
-		kind: "extension" | "plugin";
-		name: string;
-		file: string;
-		required: boolean;
-	}[];
-	myinfo: Record<string, string>;
-	natives: string[];
-	/** data offset → NUL-terminated string at a cell boundary */
-	strings: Map<number, string>;
-}
-
-const cstr = (buf: Buffer, o: number) =>
-	buf.subarray(o, buf.indexOf(0, o)).toString("latin1");
-
-export function readSmx(path: string): Smx {
-	let b = readFileSync(path);
-	if (b.readUInt32LE(0) !== 0x53_50_46_46) {
-		throw new Error(`${path}: not an .smx`);
-	}
-	const compression = b.readUInt8(6);
-	const sections = b.readUInt8(15);
-	const stringtab = b.readUInt32LE(16);
-	const dataoffs = b.readUInt32LE(20);
-	if (compression === 1) {
-		b = Buffer.concat([
-			b.subarray(0, dataoffs),
-			inflateSync(b.subarray(dataoffs)),
-		]);
-	}
-	const secs = new Map<string, [number, number]>();
-	for (let i = 0; i < sections; i += 1) {
-		const o = 24 + i * 12;
-		secs.set(cstr(b, stringtab + b.readUInt32LE(o)), [
-			b.readUInt32LE(o + 4),
-			b.readUInt32LE(o + 8),
-		]);
-	}
-	const sec = (n: string) => {
-		const s = secs.get(n);
-		if (!s) {
-			throw new Error(`${path}: no ${n} section`);
-		}
-		return s;
-	};
-	const [namesOff] = sec(".names");
-	const natives: string[] = [];
-	if (secs.has(".natives")) {
-		const [o, size] = sec(".natives");
-		for (let i = 0; i < size / 4; i += 1) {
-			natives.push(cstr(b, namesOff + b.readUInt32LE(o + i * 4)));
-		}
-	}
-	const [dOff] = sec(".data");
-	const dsize = b.readUInt32LE(dOff);
-	const dstart = dOff + b.readUInt32LE(dOff + 8);
-	const data = b.subarray(dstart, dstart + dsize);
-	const strings = new Map<number, string>();
-	for (let o = 0; o + 4 <= data.length; o += 4) {
-		const end = data.indexOf(0, o);
-		if (end > o + 1) {
-			const s = data.subarray(o, end).toString("latin1");
-			if (PRINTABLE_RE.test(s)) {
-				strings.set(o, s);
-			}
-		}
-	}
-	const myinfo: Record<string, string> = {};
-	const deps: Smx["deps"] = [];
-	if (secs.has(".pubvars")) {
-		const [po, psz] = sec(".pubvars");
-		for (let i = 0; i < psz / 8; i += 1) {
-			const addr = b.readUInt32LE(po + i * 8);
-			const pub = cstr(b, namesOff + b.readUInt32LE(po + i * 8 + 4));
-			if (pub.startsWith("__ext_")) {
-				// struct Extension { name, file, autoload, required }
-				deps.push({
-					kind: "extension",
-					name: cstr(data, data.readUInt32LE(addr)),
-					file: cstr(data, data.readUInt32LE(addr + 4)),
-					required: data.readInt32LE(addr + 12) !== 0,
-				});
-			} else if (pub.startsWith("__pl_")) {
-				// struct SharedPlugin { name, file, required }
-				deps.push({
-					kind: "plugin",
-					name: cstr(data, data.readUInt32LE(addr)),
-					file: cstr(data, data.readUInt32LE(addr + 4)),
-					required: data.readInt32LE(addr + 8) !== 0,
-				});
-			}
-			if (pub === "myinfo") {
-				["name", "description", "author", "version", "url"].forEach((f, k) => {
-					const p = data.readUInt32LE(addr + 4 * k);
-					myinfo[f] = p < data.length ? cstr(data, p) : "";
-				});
-			}
-		}
-	}
-	const [cOff] = sec(".code");
-	const csize = b.readUInt32LE(cOff);
-	const cstart = cOff + b.readUInt32LE(cOff + 8);
-	const code = Buffer.from(b.subarray(cstart, cstart + csize));
-	const cells = new Uint32Array(
-		code.buffer,
-		code.byteOffset,
-		Math.floor(code.length / 4)
-	);
-	return { cells, natives, strings, myinfo, deps };
-}
-
-export function smxRegs(path: string, plugin: string): Reg[] {
-	const smx = readSmx(path);
-	const out: Reg[] = [];
-	for (const [native, kind] of Object.entries(BYTECODE_NATIVES)) {
-		const idx = smx.natives.indexOf(native);
-		if (idx === -1) {
-			continue;
-		}
-		let calls = 0;
-		for (let k = 1; k < smx.cells.length; k += 1) {
-			if (smx.cells[k - 1] !== SYSREQ_N || smx.cells[k] !== idx) {
-				continue;
-			}
-			calls += 1;
-			// Arguments are pushed last-to-first: the name is the nearest
-			// string constant pushed before the call (AutoExecConfig: the
-			// nearest is the folder only when one is passed explicitly).
-			for (let j = k - 2; j > Math.max(0, k - 40); j -= 1) {
-				const s = smx.strings.get(smx.cells[j] ?? -1);
-				if (s !== undefined && CMD_NAME_RE.test(s)) {
-					// AutoExecConfig(true, "", "sourcemod"): the empty name is not
-					// in the string map, so the folder is found: default name.
-					const name =
-						kind === "autoexec" && s === "sourcemod"
-							? `plugin.${plugin.replace(VENDOR_PREFIX_RE, "")}`
-							: s;
-					out.push({ kind, name, plugin, where: "bytecode", detail: native });
-					break;
-				}
-			}
-		}
-		if (calls === 0 && (kind === "command" || kind === "convar")) {
-			// Old compiler (sysreq.c): approximate with the string table.
-			for (const s of new Set(smx.strings.values())) {
-				if (OLD_STRING_RE.test(s)) {
-					out.push({
-						kind,
-						name: s,
-						plugin,
-						where: "strings",
-						detail: `${native}? (old bytecode, string scan)`,
-						approx: true,
-					});
-				}
-			}
-		}
-	}
-	return out;
-}
 
 interface VendorEntry {
 	enabled: boolean;
