@@ -13,6 +13,7 @@ import {
 } from "@hype/ui/components/dropdown-menu";
 import {
 	ChevronsUpDownIcon,
+	CloudOffIcon,
 	ExternalLinkIcon,
 	LogInIcon,
 	LogOutIcon,
@@ -40,6 +41,21 @@ export function SidebarAccount({
 
 	if (account.isPending) {
 		return <div className="h-11" />;
+	}
+	// get_account is null only without a session (or on a 401). An error means
+	// Titan is unreachable and the session is kept, so offering sign-in here
+	// would replace a working session (same rule as the Account page).
+	if (account.isError && me === undefined) {
+		return (
+			<Button
+				className="w-full justify-start rounded-full"
+				onClick={onOpenAccount}
+				variant="ghost"
+			>
+				<CloudOffIcon data-icon="inline-start" />
+				Can't reach Titan
+			</Button>
+		);
 	}
 	if (!me) {
 		return (
