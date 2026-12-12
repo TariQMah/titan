@@ -67,7 +67,49 @@
         {
           "detail": "CreateConVar",
           "kind": "convar",
-          "name": "18",
+          "name": "sm_calladmin_version",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateConVar",
+          "kind": "convar",
+          "name": "sm_calladmin_advert_interval",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateConVar",
+          "kind": "convar",
+          "name": "sm_calladmin_public_message",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateConVar",
+          "kind": "convar",
+          "name": "sm_calladmin_own_reason",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateConVar",
+          "kind": "convar",
+          "name": "sm_calladmin_confirm_call",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateConVar",
+          "kind": "convar",
+          "name": "sm_calladmin_spamtime",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateConVar",
+          "kind": "convar",
+          "name": "sm_calladmin_reporttime",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateConVar",
+          "kind": "convar",
+          "name": "sm_calladmin_admin_action",
           "where": "bytecode"
         },
         {
@@ -806,60 +848,52 @@
       ],
       "regs": [
         {
-          "approx": true,
-          "detail": "RegAdminCmd? (old bytecode, string scan)",
-          "kind": "command",
-          "name": "sm_updater_version",
-          "where": "strings"
-        },
-        {
-          "approx": true,
-          "detail": "RegAdminCmd? (old bytecode, string scan)",
-          "kind": "command",
-          "name": "sm_updater",
-          "where": "strings"
-        },
-        {
-          "approx": true,
-          "detail": "RegAdminCmd? (old bytecode, string scan)",
+          "detail": "RegAdminCmd",
           "kind": "command",
           "name": "sm_updater_check",
-          "where": "strings"
+          "where": "bytecode"
         },
         {
-          "approx": true,
-          "detail": "RegAdminCmd? (old bytecode, string scan)",
+          "detail": "RegAdminCmd",
           "kind": "command",
           "name": "sm_updater_status",
-          "where": "strings"
+          "where": "bytecode"
         },
         {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
+          "detail": "CreateConVar",
           "kind": "convar",
           "name": "sm_updater_version",
-          "where": "strings"
+          "where": "bytecode"
         },
         {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
+          "detail": "CreateConVar",
           "kind": "convar",
           "name": "sm_updater",
-          "where": "strings"
+          "where": "bytecode"
         },
         {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
-          "kind": "convar",
-          "name": "sm_updater_check",
-          "where": "strings"
+          "detail": "CreateNative",
+          "kind": "native",
+          "name": "Updater_AddPlugin",
+          "where": "bytecode"
         },
         {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
-          "kind": "convar",
-          "name": "sm_updater_status",
-          "where": "strings"
+          "detail": "CreateNative",
+          "kind": "native",
+          "name": "Updater_RemovePlugin",
+          "where": "bytecode"
+        },
+        {
+          "detail": "CreateNative",
+          "kind": "native",
+          "name": "Updater_ForceUpdate",
+          "where": "bytecode"
+        },
+        {
+          "detail": "RegPluginLibrary",
+          "kind": "library",
+          "name": "updater",
+          "where": "bytecode"
         }
       ]
     },
@@ -1816,60 +1850,22 @@
       ],
       "regs": [
         {
-          "approx": true,
-          "detail": "RegConsoleCmd? (old bytecode, string scan)",
+          "detail": "RegConsoleCmd",
           "kind": "command",
           "name": "sm_spec",
-          "where": "strings"
+          "where": "bytecode"
         },
         {
-          "approx": true,
-          "detail": "RegConsoleCmd? (old bytecode, string scan)",
+          "detail": "RegConsoleCmd",
           "kind": "command",
           "name": "sm_spec_ex",
-          "where": "strings"
+          "where": "bytecode"
         },
         {
-          "approx": true,
-          "detail": "RegConsoleCmd? (old bytecode, string scan)",
-          "kind": "command",
-          "name": "sm_spec_players",
-          "where": "strings"
-        },
-        {
-          "approx": true,
-          "detail": "RegConsoleCmd? (old bytecode, string scan)",
-          "kind": "command",
-          "name": "sm_slay",
-          "where": "strings"
-        },
-        {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
-          "kind": "convar",
-          "name": "sm_spec",
-          "where": "strings"
-        },
-        {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
-          "kind": "convar",
-          "name": "sm_spec_ex",
-          "where": "strings"
-        },
-        {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
+          "detail": "CreateConVar",
           "kind": "convar",
           "name": "sm_spec_players",
-          "where": "strings"
-        },
-        {
-          "approx": true,
-          "detail": "CreateConVar? (old bytecode, string scan)",
-          "kind": "convar",
-          "name": "sm_slay",
-          "where": "strings"
+          "where": "bytecode"
         }
       ]
     },
