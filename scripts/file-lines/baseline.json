@@ -41,7 +41,7 @@
   "packages/db/src/models/servers.ts": 565,
   "packages/db/src/models/workshop.ts": 609,
   "packages/game-contract/src/domains/casino.ts": 732,
-  "scripts/game/collisions.ts": 564,
+  "scripts/game/collisions.ts": 561,
   "scripts/game/docs-gen.ts": 728,
   "scripts/game/plugin-deps.ts": 606
 }

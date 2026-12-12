@@ -83,6 +83,18 @@ fails when a committed `.smx` is missing from it, its hash differs or its
 under `game/`. "unknown" upstream/license entries still need an owner to
 identify them, or to drop the plugin.
 
+This repository carries none of these binaries (no compiled plugins in the
+public copy: several have no source or an unclear licence).
+`game/vendor/plugins-bytecode.json` records what the CI checks read from each
+one, its required extensions and libraries and its registrations (commands,
+convars, natives, libraries, autoexec configs), pinned to the manifest's
+sha256. `scripts/game/plugin-deps.ts` and `scripts/game/collisions.ts` read a
+binary when it is present and its record otherwise, and
+`scripts/game/vendored-record.test.ts` fails when a manifest entry has no
+record at its sha256. After a binary change, regenerate it from a folder that
+holds the binaries: `bun scripts/game/vendored-record-gen.ts --write <dir>`, then
+`bunx biome format --write game/vendor/plugins-bytecode.json`.
+
 `modified: true` marks Titan-edited or Titan-branded builds whose source is
 not in the repo (`sourceStatus: missing`): `clientprefs` (stock 1.10 with
 `sm_settings` removed so titan-players owns `!settings`), `pets_tf2`,

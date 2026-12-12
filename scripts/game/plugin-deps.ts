@@ -49,6 +49,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { pathInside, toPosix } from "../lib/posix-path";
 import { readSmx } from "./smx";
+import { vendoredDeps } from "./vendored-record";
 
 export const ROOT = resolve(import.meta.dir, "../..");
 export const SCRIPTING = join(ROOT, "game/tf/addons/sourcemod/scripting");
@@ -333,7 +334,7 @@ export function missingDependencies(): (Dependency & { plugin: string })[] {
 
 /**
  * Required dependencies of every ENABLED vendored .smx (read from the
- * bytecode) the runtime does not provide.
+ * bytecode, or its record: vendored-record.ts) the runtime does not provide.
  */
 export function missingVendoredDependencies(
 	dir = VENDORED_PLUGINS,
@@ -346,8 +347,7 @@ export function missingVendoredDependencies(
 		if (!entry.enabled) {
 			continue;
 		}
-		const { deps } = readSmx(readFileSync(join(dir, entry.path)));
-		for (const dep of deps) {
+		for (const dep of vendoredDeps(entry, dir)) {
 			if (dep.required && !isProvided(dep, extensions, plugins)) {
 				missing.push({
 					file: dep.file,

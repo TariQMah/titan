@@ -21,7 +21,8 @@
  * scripts/game/docs-gen.ts, plus RegServerCmd/CreateNative/RegPluginLibrary)
  * and every ENABLED vendored .smx of game/vendor/plugins.json (bytecode: the
  * string argument pushed right before `sysreq.n <native>`; plugins compiled
- * by an old spcomp fall back to a string-table scan and are marked "approx").
+ * by an old spcomp fall back to a string-table scan and are marked "approx";
+ * without the binary, its game/vendor/plugins-bytecode.json record).
  *
  *   bun scripts/game/collisions.ts           # report, exit 1 on any collision
  *   bun scripts/game/collisions.ts --json    # machine-readable
@@ -53,6 +54,7 @@ import {
 	providedPlugins,
 	ROOT,
 } from "./plugin-deps";
+import { manifestEntries, vendoredDeps, vendoredRegs } from "./vendored-record";
 
 type Kind = "command" | "convar" | "native" | "library" | "autoexec";
 
@@ -66,8 +68,6 @@ interface Reg {
 	/** file:line, or `bytecode` for vendored binaries. */
 	where: string;
 }
-
-const PLUGINS_DIR = join(ROOT, "game/tf/addons/sourcemod/plugins");
 
 /* ------------------------------ titan sources ----------------------------- */
 
@@ -330,10 +330,7 @@ interface VendorEntry {
 }
 
 function vendored(all: boolean): VendorEntry[] {
-	const manifest = JSON.parse(
-		readFileSync(join(ROOT, "game/vendor/plugins.json"), "utf8")
-	) as { plugins: VendorEntry[] };
-	return manifest.plugins.filter((p) => all || p.enabled);
+	return manifestEntries().filter((p) => all || p.enabled);
 }
 
 /* ------------------------------ stock sources ----------------------------- */
@@ -477,7 +474,7 @@ export function registrations(opts: { all?: boolean; stock?: string } = {}) {
 	}
 	const vend = vendored(opts.all ?? false);
 	for (const v of vend) {
-		regs.push(...smxRegs(join(PLUGINS_DIR, v.path), `vendor:${v.name}`));
+		regs.push(...vendoredRegs(v, `vendor:${v.name}`, smxRegs));
 	}
 	if (opts.stock) {
 		regs.push(...stockRegs(opts.stock, new Set(vend.map((v) => v.name))));
@@ -497,7 +494,7 @@ export function unmetVendoredDeps(regs: Reg[], all = false): string[] {
 	]);
 	const unmet: string[] = [];
 	for (const v of vendored(all)) {
-		for (const d of readSmx(join(PLUGINS_DIR, v.path)).deps) {
+		for (const d of vendoredDeps(v)) {
 			const ext = d.file.replace(EXT_SUFFIX_RE, ".ext");
 			const ok =
 				!d.required ||
