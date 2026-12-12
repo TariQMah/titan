@@ -1,0 +1,98 @@
+import {
+	Avatar,
+	AvatarFallback,
+	AvatarImage,
+} from "@hype/ui/components/avatar";
+import { Button } from "@hype/ui/components/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@hype/ui/components/dropdown-menu";
+import {
+	ChevronsUpDownIcon,
+	ExternalLinkIcon,
+	LogInIcon,
+	LogOutIcon,
+	SettingsIcon,
+} from "lucide-react";
+
+import { keys, useAccount, useCommand } from "../lib/queries";
+
+/**
+ * Sidebar footer: who is signed in, with their profile, settings and sign
+ * out; when signed out, a way to the sign-in card on the Account page.
+ */
+export function SidebarAccount({
+	onOpenAccount,
+	onOpenSettings,
+}: {
+	onOpenAccount: () => void;
+	onOpenSettings: () => void;
+}) {
+	const account = useAccount();
+	const openSite = useCommand("open_site");
+	const signOut = useCommand("sign_out", [keys.account]);
+	const me = account.data;
+
+	if (account.isPending) {
+		return <div className="h-11" />;
+	}
+	if (!me) {
+		return (
+			<Button
+				className="w-full justify-start rounded-full"
+				onClick={onOpenAccount}
+				variant="ghost"
+			>
+				<LogInIcon data-icon="inline-start" />
+				Sign in
+			</Button>
+		);
+	}
+	const { steamId } = me.user;
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				aria-label={`Account menu for ${me.user.name}`}
+				className="hover:bg-sidebar-accent/60 data-popup-open:bg-sidebar-accent flex h-11 w-full items-center gap-2.5 rounded-full px-1.5 text-left transition-colors"
+			>
+				<Avatar className="size-8">
+					{me.user.image ? <AvatarImage alt="" src={me.user.image} /> : null}
+					<AvatarFallback>
+						{me.user.name.slice(0, 1).toUpperCase()}
+					</AvatarFallback>
+				</Avatar>
+				<span className="min-w-0 flex-1 truncate text-sm font-medium">
+					{me.user.name}
+				</span>
+				<ChevronsUpDownIcon className="text-muted-foreground mr-1.5 size-4" />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent className="w-56" side="top">
+				{steamId ? (
+					<DropdownMenuItem
+						onClick={() => openSite.mutate({ path: `/u/${steamId}` })}
+					>
+						<ExternalLinkIcon />
+						Profile on titan.tf
+					</DropdownMenuItem>
+				) : null}
+				<DropdownMenuItem onClick={onOpenSettings}>
+					<SettingsIcon />
+					Settings
+				</DropdownMenuItem>
+				<DropdownMenuSeparator />
+				<DropdownMenuItem
+					disabled={signOut.isPending}
+					onClick={() => signOut.mutate(undefined)}
+					variant="destructive"
+				>
+					<LogOutIcon />
+					Sign out
+				</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}

@@ -137,6 +137,34 @@ test.describe("account", () => {
 	});
 });
 
+test.describe("sidebar account", () => {
+	test("signed in: menu opens settings and signs out", async ({ page }) => {
+		await open(page, "content", ["signed-in"]);
+		const menu = page.getByRole("button", { name: /^Account menu for /u });
+		await menu.click();
+		await expect(
+			page.getByRole("menuitem", { name: "Profile on titan.tf" })
+		).toBeVisible();
+		await page.getByRole("menuitem", { name: "Settings" }).click();
+		await expect(
+			page.getByRole("heading", { level: 1, name: "Settings" })
+		).toBeVisible();
+		await menu.click();
+		await page.getByRole("menuitem", { name: "Sign out" }).click();
+		await expect(
+			page.getByRole("button", { exact: true, name: "Sign in" })
+		).toBeVisible();
+	});
+
+	test("signed out: Sign in opens the sign-in card", async ({ page }) => {
+		await open(page, "content", []);
+		await page.getByRole("button", { exact: true, name: "Sign in" }).click();
+		await expect(
+			page.getByRole("button", { name: "Sign in with titan" })
+		).toBeVisible();
+	});
+});
+
 test.describe("window caption", () => {
 	test("Windows 11 keeps the system caption: no drawn buttons", async ({
 		page,

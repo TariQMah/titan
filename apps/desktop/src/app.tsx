@@ -17,6 +17,7 @@ import { toast } from "sonner";
 
 import { TitanMark } from "./components/logo";
 import { Dot } from "./components/page";
+import { SidebarAccount } from "./components/sidebar-account";
 import { TitleBar } from "./components/title-bar";
 import { UpdatePrompt } from "./components/update-prompt";
 import { useLiveUpdates } from "./lib/live";
@@ -244,6 +245,10 @@ export function App() {
 								{resolvedTheme === "dark" ? <SunIcon /> : <MoonIcon />}
 							</Button>
 						</div>
+						<SidebarAccount
+							onOpenAccount={() => go("account")}
+							onOpenSettings={() => go("settings")}
+						/>
 						{isTauri() ? null : (
 							<p className="text-muted-foreground px-1 text-[11px]">
 								Browser preview · mocked backend
