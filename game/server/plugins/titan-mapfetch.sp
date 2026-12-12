@@ -29,7 +29,7 @@ public Plugin myinfo =
 	name = "Titan Map Fetch",
 	author = "Titan",
 	description = "Fetches a missing map from FastDL before a map change",
-	version = "1.1.0",
+	version = "1.1.1",
 	url = "https://titan.tf"
 };
 
@@ -119,7 +119,9 @@ static void LoadCycle()
 	delete f;
 }
 
-static bool InCycle(const char[] map)
+// True when map is in the mapcycle (any letter case); canon gets the mapcycle's own spelling, so
+// a player's other spelling never reaches the helper as a second copy.
+static bool InCycle(const char[] map, char[] canon, int maxlen)
 {
 	char name[MAP_LEN];
 	for (int i = 0; i < g_hCycle.Length; i++)
@@ -127,6 +129,7 @@ static bool InCycle(const char[] map)
 		g_hCycle.GetString(i, name, sizeof(name));
 		if (StrEqual(name, map, false))
 		{
+			strcopy(canon, maxlen, name);
 			return true;
 		}
 	}
@@ -400,9 +403,13 @@ public Action Listen_Nominate(int client, const char[] command, int argc)
 	}
 	if (!IsMapAdmin(client))
 	{
-		if (!InCycle(maps[0]))
+		if (!InCycle(maps[0], maps[0], sizeof(maps[])))
 		{
 			return Plugin_Continue;
+		}
+		if (!NeedsFetch(maps[0]))
+		{
+			return Plugin_Continue; // the mapcycle's spelling is on disk
 		}
 		float now = GetEngineTime();
 		if (now < g_fNextPlayerFetch[client])

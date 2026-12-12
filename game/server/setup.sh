@@ -55,6 +55,22 @@ say() { echo "$(TZ=Asia/Singapore date '+%F %T') SGT setup: $*" | tee -a "$LOG";
 tf2_write() { sudo -u tf2 sh -c 'umask 077; t=$(mktemp "$1.XXXXXX") && cat > "$t" && chmod "$2" "$t" && mv -fT "$t" "$1"' sh "$1" "$2"; }
 # Copy files into a tf2 folder: install removes what is at the target first (no write through a link).
 tf2_install() { install -o tf2 -g tf2 -m 644 "$@"; }
+# Root still creates folders and copies files under the game tree (vendor.sh, mkdir, install, mv,
+# cp). tf2 owns that tree, so a hijacked game process could swap a FOLDER for a link and make root
+# write or chown outside it. Stop before any such step when a folder on the way is a link, or when
+# anything under tf/addons or tf/cfg is a link (a stock install has none).
+no_links() {
+	local d l
+	for d in "$T/steamcmd" "$SRV" "$TF" "$TF/addons" "$TF/cfg" "$TF/maps"; do
+		[[ -e $d || -L $d ]] || continue
+		[[ "$(readlink -f -- "$d")" == "$d" ]] || { say "STOP: $d is or passes through a link; remove it, then run setup.sh again"; exit 3; }
+	done
+	for d in "$TF/addons" "$TF/cfg"; do
+		[[ -d $d ]] || continue
+		l=$(find "$d" -type l -print -quit)
+		[[ -z $l ]] || { say "STOP: link found at $l; remove it, then run setup.sh again"; exit 3; }
+	done
+}
 
 # ------------------------------------------------------------------ 0. run from the checkout
 # Piped from curl or started from an old copy: get the repo first, then run its setup.sh.
@@ -125,12 +141,13 @@ if ! dpkg -s "${need[@]}" >/dev/null 2>&1; then
 	apt-get install -y -qq "${need[@]}" >/dev/null
 fi
 id tf2 >/dev/null 2>&1 || useradd -m -d $T -s /bin/bash tf2
+no_links
 mkdir -p $T/steamcmd
 if [[ ! -x $T/steamcmd/steamcmd.sh ]]; then
 	curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C $T/steamcmd
 fi
-chown -R tf2:tf2 $T/steamcmd
-chown tf2:tf2 $T
+chown -R tf2:tf2 $T/steamcmd   # -R does not follow links
+chown -h tf2:tf2 $T
 if [[ ! -f $TF/steam.inf ]]; then
 	say "installing TF2 (about 14 GB, 10 to 30 minutes)"
 	ok=0
@@ -146,10 +163,11 @@ sudo -u tf2 ln -sf $T/steamcmd/linux64/steamclient.so $T/.steam/sdk64/steamclien
 say "TF2 $(grep -m1 PatchVersion $TF/steam.inf | tr -dc '0-9.')"
 
 # ------------------------------------------------------------------ 2+3. runtime
+no_links
 export VENDOR_CACHE=$R/vendor-cache
 bash "$G/scripts/vendor.sh" install "$TF" >>"$LOG" 2>&1 || { say "vendor install FAILED (see $LOG)"; exit 1; }
 # Metamod loads SourceMod through this file; vendor.sh copies only the metamod binaries, not it.
-chown tf2:tf2 "$TF/addons/metamod"
+chown -h tf2:tf2 "$TF/addons/metamod"
 printf '"Metamod Plugin"\n{\n\t"alias"\t\t"sourcemod"\n\t"file"\t\t"addons/sourcemod/bin/sourcemod_mm"\n}\n' | tf2_write "$TF/addons/metamod/sourcemod.vdf" 644
 
 # ------------------------------------------------------------------ 4. plugins
@@ -177,6 +195,7 @@ rm -rf "$BUILD.old"; [[ -d $BUILD ]] && mv "$BUILD" "$BUILD.old"; mv "$BUILD.new
 echo "$COMMIT" > "$BUILD/COMMIT"
 
 # install: titan plugins + chosen stock plugins; everything else goes to plugins/disabled
+no_links
 mkdir -p "$SM/plugins/disabled" "$SM/data/sqlite" "$SM/configs/titan" "$SM/gamedata"
 chown -R tf2:tf2 "$TF/addons" "$TF/cfg"   # -R does not follow links
 want=" titan-mapfetch.smx "
@@ -278,9 +297,10 @@ say "$n titan-admins"
 chown -R tf2:tf2 "$TF/addons" "$TF/cfg" "$R/state"   # -R does not follow links
 
 # ------------------------------------------------------------------ 6. tools, map helper, rotation maps
+no_links
 mkdir -p "$R/bin"
 install -m 755 "$G/server/mapfetch.py" "$G/server/tf2-update.sh" "$G/server/rcon.py" "$G/server/players.py" "$R/bin/"
-mkdir -p "$TF/maps"; chown tf2:tf2 "$TF/maps"
+mkdir -p "$TF/maps"; chown -h tf2:tf2 "$TF/maps"
 say "fetching the rotation's maps"
 sudo -u tf2 python3 "$R/bin/mapfetch.py" rotation 2>>"$LOG" | while read -r l; do say "  $l"; done || true
 

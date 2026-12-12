@@ -35,6 +35,10 @@ For a production server, pin the commit: `TITAN_REF=<sha>` (or `--ref <sha>`) an
 URL at that sha instead of `main`, so a push to `main` does not reach the server's root shell on
 its next setup run.
 
+`setup.sh` runs as root but writes config files as `tf2`, and stops (exit 3) before touching the
+game tree when a folder on the way, or anything under `tf/addons` or `tf/cfg`, is a symbolic link
+(a stock install has none). Remove the link and run it again.
+
 ### Settings: `/etc/titan/server.env`
 
 Written with defaults on the first run and never overwritten (new keys are appended). Edit it and
