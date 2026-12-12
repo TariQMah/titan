@@ -1,6 +1,5 @@
-import { Skeleton } from "skullet/react";
-
 import { PageContainer, PageHeader } from "@/components/site/page-header";
+import { LoadingPart } from "@/components/site/skullet";
 import { SAMPLE_STATISTICS } from "@/components/stats/samples";
 import { StatTile } from "@/components/stats/stat-tile";
 import { StatisticsDashboard } from "@/components/stats/statistics-dashboard";
@@ -13,7 +12,7 @@ import { StatisticsDashboard } from "@/components/stats/statistics-dashboard";
 export default function Loading() {
 	return (
 		<PageContainer className="max-w-7xl">
-			<Skeleton id="statistics" label="Loading the statistics" loading>
+			<LoadingPart id="statistics" label="Loading the statistics" loading>
 				<PageHeader
 					description="Updated 1 Jan 2026, 00:10 · regenerated daily at 00:10 UTC. Days and hours are grouped in UTC."
 					title="Statistics"
@@ -24,7 +23,7 @@ export default function Loading() {
 					<StatTile label="Latest item number" value="#1,234,567" />
 				</div>
 				<StatisticsDashboard data={SAMPLE_STATISTICS} />
-			</Skeleton>
+			</LoadingPart>
 		</PageContainer>
 	);
 }
