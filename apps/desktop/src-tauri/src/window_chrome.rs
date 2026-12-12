@@ -102,6 +102,16 @@ mod dwm {
         fn SetWindowThemeAttribute(hwnd: *mut c_void, kind: i32, value: *const c_void, size: u32) -> i32;
     }
 
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowPos(hwnd: *mut c_void, after: *mut c_void, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    }
+    const SWP_NOSIZE: u32 = 0x1;
+    const SWP_NOMOVE: u32 = 0x2;
+    const SWP_NOZORDER: u32 = 0x4;
+    const SWP_NOACTIVATE: u32 = 0x10;
+    const SWP_FRAMECHANGED: u32 = 0x20;
+
     /// Sets a 4-byte DWM window attribute; false when DWM refuses it.
     pub fn set_u32(hwnd: *mut c_void, attribute: u32, value: u32) -> bool {
         // SAFETY: `hwnd` is the live window handle Tauri gave us and `value`
@@ -117,7 +127,22 @@ mod dwm {
         };
         let size = std::mem::size_of::<WtaOptions>() as u32;
         // SAFETY: as above; `options` is a WTA_OPTIONS-compatible struct.
-        unsafe { SetWindowThemeAttribute(hwnd, WTA_NONCLIENT, std::ptr::from_ref(&options).cast(), size) >= 0 }
+        let ok = unsafe { SetWindowThemeAttribute(hwnd, WTA_NONCLIENT, std::ptr::from_ref(&options).cast(), size) >= 0 };
+        // Redraws the frame so a caption painted before this (with its icon)
+        // is replaced now, not on the next resize.
+        // SAFETY: same live handle; no move, size or z-order change.
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
+        ok
     }
 }
 
@@ -182,6 +207,9 @@ pub fn set_window_chrome<R: Runtime>(
     #[cfg(windows)]
     if slot.0 == CaptionMode::Tinted {
         let hwnd = window.hwnd()?.0;
+        // Again once the page is up: the window icon is set (and the caption
+        // painted) after setup, which brought the icon back.
+        dwm::hide_caption_text_and_icon(hwnd);
         let text = if dark { 0x00FF_FFFF } else { 0x0000_0000 };
         let ok = dwm::set_u32(hwnd, dwm::DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark))
             && dwm::set_u32(hwnd, dwm::DWMWA_CAPTION_COLOR, colour)
