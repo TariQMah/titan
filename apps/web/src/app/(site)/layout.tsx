@@ -13,6 +13,7 @@ import { LookSync } from "@/components/site/look-sync";
 import { PublicFooter } from "@/components/site/public-footer";
 import { SeenBadges } from "@/components/site/seen-badges";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/site/skip-link";
+import { SkulletShell } from "@/components/site/skullet-shell";
 import { PageBackgroundLayer } from "@/components/tf2/backdrop/page-background";
 import { apiGetPublicOrNull } from "@/lib/api";
 
@@ -56,32 +57,34 @@ export default async function SiteLayout({
 }) {
 	const alerts = await loadAlerts();
 	return (
-		<SidebarProvider className="[--page-top:1.5rem] [--rail-pad:1rem] [--shell-chrome:calc(5rem+env(safe-area-inset-top)+env(safe-area-inset-bottom))] min-[1700px]:[--rail-pad:2.5rem] md:[--page-top:2.5rem] md:[--shell-chrome:0rem]">
-			<SkipLink />
-			<PageBackgroundLayer />
-			<AppSidebar />
-			<div
-				className="group/shell relative flex min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pt-0 md:pb-0 md:pl-[calc(var(--rail-pad)+4rem)] xl:pr-[calc(var(--rail-pad)+4rem)] has-data-shell-wide:xl:pr-0"
-				data-shell=""
-			>
-				<div className="shell-column mx-auto flex w-full max-w-6xl flex-1 flex-col has-data-shell-wide:max-w-none">
-					<SiteAlertFloat initial={alerts} />
-					<main
-						className="flex-1 pt-(--page-top) outline-none has-data-page-flush:pt-0"
-						id={MAIN_CONTENT_ID}
-						tabIndex={-1}
-					>
-						{children}
-					</main>
-					<PublicFooter />
+		<SkulletShell>
+			<SidebarProvider className="[--page-top:1.5rem] [--rail-pad:1rem] [--shell-chrome:calc(5rem+env(safe-area-inset-top)+env(safe-area-inset-bottom))] min-[1700px]:[--rail-pad:2.5rem] md:[--page-top:2.5rem] md:[--shell-chrome:0rem]">
+				<SkipLink />
+				<PageBackgroundLayer />
+				<AppSidebar />
+				<div
+					className="group/shell relative flex min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pt-0 md:pb-0 md:pl-[calc(var(--rail-pad)+4rem)] xl:pr-[calc(var(--rail-pad)+4rem)] has-data-shell-wide:xl:pr-0"
+					data-shell=""
+				>
+					<div className="shell-column mx-auto flex w-full max-w-6xl flex-1 flex-col has-data-shell-wide:max-w-none">
+						<SiteAlertFloat initial={alerts} />
+						<main
+							className="flex-1 pt-(--page-top) outline-none has-data-page-flush:pt-0"
+							id={MAIN_CONTENT_ID}
+							tabIndex={-1}
+						>
+							{children}
+						</main>
+						<PublicFooter />
+					</div>
+					<PresenceHeartbeat />
+					<NotifyLayer />
+					<LookSync />
+					<SeenBadges />
+					<SeasonalLayer />
 				</div>
-				<PresenceHeartbeat />
-				<NotifyLayer />
-				<LookSync />
-				<SeenBadges />
-				<SeasonalLayer />
-			</div>
-			<BottomTabs />
-		</SidebarProvider>
+				<BottomTabs />
+			</SidebarProvider>
+		</SkulletShell>
 	);
 }

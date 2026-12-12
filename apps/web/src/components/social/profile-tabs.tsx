@@ -15,7 +15,7 @@ import { useState } from "react";
 import { LoadingPart, SKULLET_BLOCK } from "@/components/site/skullet";
 import { useMe } from "@/hooks/use-me";
 
-import { ActivityFeed } from "./feed";
+import { ActivityFeedChunk } from "./feed-chunk";
 import type { ProfileTab } from "./profile-tab";
 import { parseProfileTab } from "./profile-tab";
 import type { FeedPage } from "./types";
@@ -110,7 +110,7 @@ export function ProfileTabs({
 				</TabsList>
 			</TabsScroller>
 			<TabsContent className="pt-3" value="activity">
-				<ActivityFeed author={steamId} initial={initialFeed} />
+				<ActivityFeedChunk author={steamId} initial={initialFeed} />
 			</TabsContent>
 			<TabsContent className="pt-3" value="forum">
 				<ProfileThreads steamId={steamId} />

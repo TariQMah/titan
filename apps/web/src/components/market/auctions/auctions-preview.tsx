@@ -4,9 +4,11 @@ import { Button } from "@hype/ui/components/button";
 import { Tabs, TabsList, TabsTrigger } from "@hype/ui/components/tabs";
 import { BoxIcon, GavelIcon, MegaphoneIcon, TagIcon } from "lucide-react";
 import type { Route } from "next";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useOpenedOnce } from "@/components/core/lazy-dialog";
 import { PageContainer, PageHeader } from "@/components/site/page-header";
 import { SteamSignInButton } from "@/components/site/steam-sign-in-button";
 import type { HouseScope } from "./auction-house";
@@ -16,10 +18,15 @@ import { AuctionView } from "./auction-view";
 import { MyStall } from "./my-stall";
 import { PreviewBar } from "./preview-bar";
 import type { SellMode } from "./sell-dialog";
-import { SellDialog } from "./sell-dialog";
 import type { Auction } from "./types";
 import type { SampleShelves, SampleViewer } from "./use-sample-market";
 import { useSampleMarket } from "./use-sample-market";
+
+/* "Sell an item" (and its two forms) loads the first time it opens. */
+const SellDialog = dynamic(
+	() => import("./sell-dialog").then((m) => m.SellDialog),
+	{ ssr: false }
+);
 
 const BASE = "/auctions-preview";
 
@@ -51,6 +58,7 @@ export function AuctionsPreview({
 	const market = useSampleMarket(serverNow, options.viewer, options.shelves);
 	const [sellOpen, setSellOpen] = useState(Boolean(options.sell));
 	const [mode, setMode] = useState<SellMode>(options.sell ?? "fixed");
+	const sellMounted = useOpenedOnce(sellOpen);
 	const who = options.viewer === "member" ? "" : `&viewer=${options.viewer}`;
 	const hrefOf = (a: Auction) =>
 		`${BASE}?view=auction&id=${a.id}${who}` as Route;
@@ -150,7 +158,7 @@ export function AuctionsPreview({
 						signedIn={Boolean(market.viewer)}
 					/>
 				</div>
-				{market.viewer ? (
+				{market.viewer && sellMounted ? (
 					<SellDialog
 						entries={market.stall.entries}
 						expanderHref="/shop"

@@ -5,8 +5,7 @@
 // out unseen in their real places and shown as their skeleton, so the page
 // never sits blank and nothing jumps when the builder lands.
 
-import { Skeleton } from "skullet/react";
-import { SKULLET_BLOCK } from "@/components/site/skullet";
+import { LoadingPart, SKULLET_BLOCK } from "@/components/site/skullet";
 
 import { BUILDER_STEPS } from "./steps";
 
@@ -15,9 +14,9 @@ const ROWS = [3, 6, 4, 2];
 
 export function HudWaiting() {
 	return (
-		<Skeleton label="Loading the HUD builder" loading>
+		<LoadingPart label="Loading the HUD builder" loading>
 			<BuilderFrame />
-		</Skeleton>
+		</LoadingPart>
 	);
 }
 

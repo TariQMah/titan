@@ -29,7 +29,6 @@ import type { Me } from "@/lib/types";
 
 import { FlairViewerStyle } from "./flair/viewer-style";
 import { LiveProvider } from "./live/live-provider";
-import { SiteSkullet } from "./site/skullet";
 import { ThemeProvider } from "./theme-provider";
 
 /*
@@ -161,15 +160,13 @@ export default function Providers({
 			nonce={nonce}
 		>
 			<CSPProvider nonce={nonce}>
-				<SiteSkullet nonce={nonce}>
-					<QueryClientProvider client={queryClient}>
-						<FlairViewerStyle />
-						<LiveProvider>
-							<TooltipProvider delay={300}>{children}</TooltipProvider>
-						</LiveProvider>
-						<Toaster />
-					</QueryClientProvider>
-				</SiteSkullet>
+				<QueryClientProvider client={queryClient}>
+					<FlairViewerStyle />
+					<LiveProvider>
+						<TooltipProvider delay={300}>{children}</TooltipProvider>
+					</LiveProvider>
+					<Toaster />
+				</QueryClientProvider>
 			</CSPProvider>
 		</ThemeProvider>
 	);

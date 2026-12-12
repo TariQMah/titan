@@ -7,13 +7,18 @@
  *       # then: bunx biome format --write game/vendor/plugins-bytecode.json
  *   bun scripts/game/vendored-record-gen.ts --check <plugins dir>
  *       # exit 1 when the record differs from those binaries
+ *       # (bun run check:vendored-record <plugins dir>)
+ *
+ * The public copy has no binaries, so its CI can only check the sha256 pins.
+ * Where they are (the private repository, whose game:test runs the same
+ * comparison in vendored-record.test.ts, and the pool gate, which runs
+ * check:vendored-record on them), a hand edit or a stale record fails.
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-
-import { smxRegs } from "./collisions";
 import { readSmx } from "./smx";
+import { smxRegs } from "./smx-regs";
 import type { VendoredRecord } from "./vendored-record";
 import {
 	manifestEntries,

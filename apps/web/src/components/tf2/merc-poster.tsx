@@ -9,9 +9,9 @@ import { cn } from "@hype/ui/lib/utils";
 import dynamic from "next/dynamic";
 import type { CSSProperties } from "react";
 import { useState } from "react";
-import { SkeletonBox } from "skullet/react";
 
 import { ClassIcon } from "@/components/servers/player-faces";
+import { LoadingBox } from "@/components/site/skullet";
 import { classTitle } from "./classes";
 import type { MercStageState } from "./merc-stage-view";
 
@@ -73,7 +73,7 @@ export function MercPoster({
 			/>
 			{state === "loading" ? (
 				<>
-					<SkeletonBox
+					<LoadingBox
 						className="pointer-events-none absolute inset-0"
 						height="100%"
 						radius={0}

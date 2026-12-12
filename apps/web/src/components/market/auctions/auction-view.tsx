@@ -2,8 +2,10 @@
 
 import { cn } from "@hype/ui/lib/utils";
 import type { Route } from "next";
+import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { useOpenedOnce } from "@/components/core/lazy-dialog";
 import { BackLink } from "@/components/site/back-link";
 import { PageContainer } from "@/components/site/page-header";
 import { AuctionHero } from "./auction-hero";
@@ -11,9 +13,14 @@ import { RulesPanel } from "./auction-howto";
 import { auctionPhase, viewerState } from "./auction-rules";
 import { PayoutPanel, YourBidPanel } from "./auction-side";
 import { AuctionStats } from "./auction-stats";
-import { BidDialog } from "./bid-dialog";
 import { BidHistory } from "./bid-history";
 import type { AuctionDetail, MarketViewer } from "./types";
+
+/* The bid dialog loads the first time it opens. */
+const BidDialog = dynamic(
+	() => import("./bid-dialog").then((m) => m.BidDialog),
+	{ ssr: false }
+);
 
 /**
  * One auction: the hero with the clock and the leading bid, the numbers
@@ -44,6 +51,7 @@ export function AuctionView({
 	// Counts openings: each one mounts a fresh dialog at the minimum bid.
 	const [opened, setOpened] = useState(0);
 	const [bidOpen, setBidOpen] = useState(false);
+	const bidMounted = useOpenedOnce(bidOpen);
 	const state = viewerState(auction, now);
 	const ended = auctionPhase(auction, now) === "ended";
 	const canBid = ["leading", "outbid", "watching"].includes(state);
@@ -93,7 +101,7 @@ export function AuctionView({
 					<RulesPanel quality={auction.item.quality} />
 				</div>
 			</div>
-			{viewer && canBid ? (
+			{viewer && canBid && bidMounted ? (
 				<BidDialog
 					auction={auction}
 					credits={viewer.credits}

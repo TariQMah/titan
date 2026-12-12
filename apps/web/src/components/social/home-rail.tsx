@@ -4,7 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { SiteAlertRail } from "@/components/admin/site-alert-deck";
+import { SiteAlertRail } from "@/components/admin/site-alert-rail";
 import { DOCS_URL } from "@/components/core/docs-link";
 import { Flag } from "@/components/core/flag";
 import { OpenSection } from "@/components/core/open-section";

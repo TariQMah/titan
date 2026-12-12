@@ -7,8 +7,11 @@
 // stage builds a scene, a shimmer runs over it with how far the map is.
 
 import type { CSSProperties } from "react";
-import { Skeleton, SkeletonBox } from "skullet/react";
-import { SKULLET_BLOCK } from "@/components/site/skullet";
+import {
+	LoadingBox,
+	LoadingPart,
+	SKULLET_BLOCK,
+} from "@/components/site/skullet";
 
 const STEPS = ["Set", "Cast", "Moment", "Look"];
 
@@ -22,7 +25,7 @@ const TILES: Readonly<Record<string, number>> = {
 
 export function SfmWaiting() {
 	return (
-		<Skeleton label="Setting the stage" loading>
+		<LoadingPart label="Setting the stage" loading>
 			<div className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
 				<div className="min-w-0 space-y-3">
 					<div className="aspect-video rounded-2xl" {...SKULLET_BLOCK} />
@@ -49,7 +52,7 @@ export function SfmWaiting() {
 					))}
 				</div>
 			</div>
-		</Skeleton>
+		</LoadingPart>
 	);
 }
 
@@ -63,7 +66,7 @@ const SHIMMER = {
 export function SfmStageWait({ line }: { line: string }) {
 	return (
 		<>
-			<SkeletonBox
+			<LoadingBox
 				className="pointer-events-none absolute inset-0"
 				height="100%"
 				radius={0}

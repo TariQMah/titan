@@ -52,7 +52,7 @@ const AnnouncementDeck = dynamic(
  * any more. Mounted once, in the site shell; on `/` it carries the home
  * announcement too. Pages that fill the window down to their own controls have
  * none (FULL_WINDOW): the pill would sit on chat's composer, the farm's toolbelt or Fort Fortune's SPIN button.
- * The right column's own slot is SiteAlertRail (site-alert-deck.tsx).
+ * The right column's own slot is SiteAlertRail (site-alert-rail.tsx).
  */
 export function SiteAlertFloat({ initial }: { initial?: SiteAlerts | null }) {
 	const pathname = usePathname();

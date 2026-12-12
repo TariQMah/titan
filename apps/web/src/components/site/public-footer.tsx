@@ -6,13 +6,14 @@ import { SiteFooter } from "./site-footer";
 
 /**
  * The reading pages a visitor reaches without signing in: news (blog,
- * patches, Return of the Legends), help and support, and the legal pages.
+ * patches, Return of the Legends), help and support. The legal pages are
+ * not in this shell: app/(legal) frames them with the footer itself.
  * Editors (`/blog/new`, `/help/article/1/edit`) and app pages keep the shell
  * clean. The landing (`/` when signed out) renders the footer itself, since
  * `/` is the timeline once signed in.
  */
 const PUBLIC_PAGE_RES: readonly RegExp[] = [
-	/^\/(?:help|support|support\/report|apply|sponsorship|startups|downloads|rules|terms|privacy|formatting|return-of-the-legends|blog|patches)$/u,
+	/^\/(?:help|support|support\/report|apply|sponsorship|startups|downloads|formatting|return-of-the-legends|blog|patches)$/u,
 	/^\/help\/(?:topics|article)\/[^/]+$/u,
 	/^\/(?:blog|patches)\/(?!new$)[^/]+$/u,
 ];

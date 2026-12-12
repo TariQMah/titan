@@ -21,7 +21,7 @@ import { readSmx } from "./smx";
 const ROOT = resolve(import.meta.dir, "../..");
 export const RECORD_PATH = join(ROOT, "game/vendor/plugins-bytecode.json");
 const MANIFEST_PATH = join(ROOT, "game/vendor/plugins.json");
-const PLUGINS_DIR = join(ROOT, "game/tf/addons/sourcemod/plugins");
+export const PLUGINS_DIR = join(ROOT, "game/tf/addons/sourcemod/plugins");
 
 /** One registration found in the bytecode (collisions.ts `Reg` without `plugin`). */
 export interface RecordedReg {

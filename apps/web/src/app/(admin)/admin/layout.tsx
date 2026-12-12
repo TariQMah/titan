@@ -7,6 +7,7 @@ import { AdminBottomTabs } from "@/components/admin/admin-bottom-tabs";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { requireAdminRole } from "@/components/admin/require-role";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/site/skip-link";
+import { SkulletShell } from "@/components/site/skullet-shell";
 import { TopBar } from "@/components/site/top-bar";
 
 export const metadata: Metadata = {
@@ -31,23 +32,25 @@ export default async function AdminLayout({
 	const cookieStore = await cookies();
 	const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 	return (
-		<SidebarProvider
-			className="[--page-top:1.5rem] md:[--page-top:2.5rem]"
-			defaultOpen={defaultOpen}
-		>
-			<SkipLink />
-			<AdminSidebar role={me.user.role} />
-			<SidebarInset className="min-w-0">
-				<TopBar />
-				<main
-					className="flex-1 pt-(--page-top) pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
-					id={MAIN_CONTENT_ID}
-					tabIndex={-1}
-				>
-					{children}
-				</main>
-			</SidebarInset>
-			<AdminBottomTabs role={me.user.role} />
-		</SidebarProvider>
+		<SkulletShell>
+			<SidebarProvider
+				className="[--page-top:1.5rem] md:[--page-top:2.5rem]"
+				defaultOpen={defaultOpen}
+			>
+				<SkipLink />
+				<AdminSidebar role={me.user.role} />
+				<SidebarInset className="min-w-0">
+					<TopBar />
+					<main
+						className="flex-1 pt-(--page-top) pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
+						id={MAIN_CONTENT_ID}
+						tabIndex={-1}
+					>
+						{children}
+					</main>
+				</SidebarInset>
+				<AdminBottomTabs role={me.user.role} />
+			</SidebarProvider>
+		</SkulletShell>
 	);
 }

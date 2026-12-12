@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { PageContainer, PageHeader } from "@/components/site/page-header";
-import { proseClassName } from "@/components/site/prose";
+import { proseClassName } from "@/components/site/prose-class";
 
 /** One heading of a legal document; `id` is its anchor on the page. */
 export interface LegalDocSection {

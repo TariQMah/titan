@@ -8,27 +8,19 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { StepPlayer } from "@/components/core/step-player/step-player";
 import type { Carousel } from "@/components/core/step-player/use-carousel";
-import { useCarousel } from "@/components/core/step-player/use-carousel";
-import { focusMainContent } from "@/lib/a11y";
 import { RenownPromoCard } from "./renown-promo-card";
 import {
 	SITE_ALERT_COLOR_CLASSES,
 	SITE_ALERT_INK_CLASSES,
 } from "./site-alert-colors";
 import type { Announcement } from "./site-announcements";
-import {
-	announcementKey,
-	announcementTitle,
-	dismissAnnouncement,
-	GLOBAL_KEYS,
-	HOME_KEYS,
-	useSiteAlerts,
-} from "./site-announcements";
+import { announcementKey, announcementTitle } from "./site-announcements";
 
 /*
  * The announcement cards and their carousel: the right column's rail
- * (SiteAlertRail), the corner card of site-alert-float.tsx (loaded when it opens)
- * and the admin editor's live preview (SiteAlertCard).
+ * (site-alert-rail.tsx) and the corner card of site-alert-float.tsx load it
+ * when they have something to show; the admin editor's live preview
+ * (SiteAlertCard) imports it.
  */
 
 const hasVideo = (alert: SiteAlert) =>
@@ -268,42 +260,6 @@ export function AnnouncementDeck({
 					steps={alerts.length}
 				/>
 			) : null}
-		</div>
-	);
-}
-
-/**
- * Announcements at the top of a page's right column: one card, a carousel when
- * more than one is up (site-wide, home, the Renown card). While the column is on
- * screen (from `xl`) the floating corner card stays away: the shell hides it
- * on `data-announcement-rail`.
- */
-export function SiteAlertRail({
-	home = false,
-	className,
-}: {
-	/** Also show the home page's own announcement. */
-	home?: boolean;
-	className?: string;
-}) {
-	const alerts = useSiteAlerts(home ? HOME_KEYS : GLOBAL_KEYS);
-	const deck = useCarousel(alerts.length);
-	if (alerts.length === 0) {
-		return null;
-	}
-	return (
-		<div className={className} data-announcement-rail>
-			<AnnouncementDeck
-				alerts={alerts}
-				deck={deck}
-				onDismiss={(item) => {
-					dismissAnnouncement(item);
-					deck.setStep(0);
-					// The Dismiss button unmounts with the card: hand focus to the
-					// page content instead of letting it fall back to <body>.
-					focusMainContent();
-				}}
-			/>
 		</div>
 	);
 }

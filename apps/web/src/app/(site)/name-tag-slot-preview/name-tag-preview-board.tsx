@@ -3,7 +3,9 @@
 import type { InventoryRow } from "@hype/contracts/inventory";
 import { useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { useOpenedOnce } from "@/components/core/lazy-dialog";
 import { SlotTile } from "@/components/flair/look-tiles";
 import { INVENTORY_KEY } from "@/components/inventory/hooks";
 import {
@@ -11,7 +13,6 @@ import {
 	LoadoutManager,
 } from "@/components/inventory/loadout-manager";
 import { NameCard } from "@/components/name-tags/name-card";
-import { NameTagPicker } from "@/components/name-tags/name-tag-picker";
 import type { SampleState } from "@/components/name-tags/sample-name-tags";
 import {
 	SAMPLE_LOADOUT,
@@ -37,6 +38,15 @@ function DyeSlots() {
 	));
 }
 
+/* The picker is a dialog loaded on first open, as on the real page. */
+const NameTagPicker = dynamic(
+	() =>
+		import("@/components/name-tags/name-tag-picker").then(
+			(m) => m.NameTagPicker
+		),
+	{ ssr: false }
+);
+
 /**
  * The name card and its picker on sample data: picking, moving a tag between
  * the slots, unequipping and saving all work, with a short fake wait.
@@ -49,6 +59,7 @@ export function NameTagSampleBoard({ state }: { state: SampleState }) {
 	const [owned, setOwned] = useState<InventoryRow[]>();
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
+	const pickerMounted = useOpenedOnce(picking !== null);
 	const shared = {
 		hasBackSlot: sample.hasBackSlot,
 		prefix: sample.prefix,
@@ -70,27 +81,29 @@ export function NameTagSampleBoard({ state }: { state: SampleState }) {
 			>
 				<DyeSlots />
 			</NameCard>
-			<NameTagPicker
-				onClose={() => setPicking(null)}
-				onSave={(next) => {
-					setSaving(true);
-					setSaveError(null);
-					setTimeout(() => {
-						setSaving(false);
-						if (state === "save-fails") {
-							setSaveError("The server did not answer. Try again.");
-							return;
-						}
-						setSlots(next);
-						setPicking(null);
-					}, 500);
-				}}
-				owned={owned}
-				saveError={saveError}
-				saving={saving}
-				slot={picking}
-				{...shared}
-			/>
+			{pickerMounted ? (
+				<NameTagPicker
+					onClose={() => setPicking(null)}
+					onSave={(next) => {
+						setSaving(true);
+						setSaveError(null);
+						setTimeout(() => {
+							setSaving(false);
+							if (state === "save-fails") {
+								setSaveError("The server did not answer. Try again.");
+								return;
+							}
+							setSlots(next);
+							setPicking(null);
+						}, 500);
+					}}
+					owned={owned}
+					saveError={saveError}
+					saving={saving}
+					slot={picking}
+					{...shared}
+				/>
+			) : null}
 		</div>
 	);
 }
