@@ -1,7 +1,16 @@
 // Typed bridge to the Rust commands. Inside Tauri it uses `invoke`/`listen`;
-// in a plain browser (`vite dev`) it falls back to an in-memory mock so the
-// UI can be developed and screenshotted without the native shell.
+// in a plain browser under `vite dev` (UI work, the e2e suite) it falls back
+// to an in-memory mock. A production build (`vite build`, the installer) has
+// no mock at all: `import.meta.env.DEV` is false there, so the mock chunk is
+// never emitted and a missing Tauri bridge is an error, not fake data.
 import type { CommandName, Commands, Events } from "./types";
+
+/** The browser mock backend; only a dev server has it. */
+function mockBackend() {
+	return import.meta.env.DEV
+		? import("./mock")
+		: Promise.reject(new Error("Titan Desktop runs only in its app window."));
+}
 
 type Args<K extends CommandName> = Commands[K]["args"];
 type Result<K extends CommandName> = Commands[K]["result"];
@@ -22,7 +31,7 @@ export async function call<K extends CommandName>(
 		const { invoke } = await import("@tauri-apps/api/core");
 		return invoke<Result<K>>(command, args[0] as Record<string, unknown>);
 	}
-	const { mockCall } = await import("./mock");
+	const { mockCall } = await mockBackend();
 	return mockCall(command, args[0]) as Promise<Result<K>>;
 }
 
@@ -37,13 +46,13 @@ export async function onEvent<E extends keyof Events>(
 		const { listen } = await import("@tauri-apps/api/event");
 		return listen<Events[E]>(event, (e) => handler(e.payload));
 	}
-	const { mockListen } = await import("./mock");
+	const { mockListen } = await mockBackend();
 	return mockListen(event, handler);
 }
 
-/** Native file dialogs (browser mock returns a fixed path). */
+/** Native file dialogs (the dev-server mock returns a fixed path). */
 export async function pickFolder(title: string): Promise<string | null> {
-	if (!isTauri()) {
+	if (import.meta.env.DEV && !isTauri()) {
 		return "/home/player/.local/share/Steam/steamapps/common/Team Fortress 2";
 	}
 	const { open } = await import("@tauri-apps/plugin-dialog");
@@ -52,7 +61,7 @@ export async function pickFolder(title: string): Promise<string | null> {
 }
 
 export async function pickZip(save: boolean): Promise<string | null> {
-	if (!isTauri()) {
+	if (import.meta.env.DEV && !isTauri()) {
 		return "/home/player/titan-custom-backup.zip";
 	}
 	const dialog = await import("@tauri-apps/plugin-dialog");

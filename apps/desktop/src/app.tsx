@@ -249,11 +249,11 @@ export function App() {
 							onOpenAccount={() => go("account")}
 							onOpenSettings={() => go("settings")}
 						/>
-						{isTauri() ? null : (
+						{import.meta.env.DEV && !isTauri() ? (
 							<p className="text-muted-foreground px-1 text-[11px]">
 								Browser preview · mocked backend
 							</p>
-						)}
+						) : null}
 					</div>
 				</aside>
 				<div
