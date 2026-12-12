@@ -19,6 +19,7 @@ import {
 	SettingsIcon,
 } from "lucide-react";
 
+import { shownImage } from "../lib/images";
 import { keys, useAccount, useCommand } from "../lib/queries";
 
 /**
@@ -53,6 +54,7 @@ export function SidebarAccount({
 		);
 	}
 	const { steamId } = me.user;
+	const avatar = shownImage(me.user.image);
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
@@ -60,7 +62,9 @@ export function SidebarAccount({
 				className="hover:bg-sidebar-accent/60 data-popup-open:bg-sidebar-accent flex h-11 w-full items-center gap-2.5 rounded-full px-1.5 text-left transition-colors"
 			>
 				<Avatar className="size-8">
-					{me.user.image ? <AvatarImage alt="" src={me.user.image} /> : null}
+					{avatar ? (
+						<AvatarImage alt="" referrerPolicy="no-referrer" src={avatar} />
+					) : null}
 					<AvatarFallback>
 						{me.user.name.slice(0, 1).toUpperCase()}
 					</AvatarFallback>

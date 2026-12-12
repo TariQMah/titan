@@ -13,6 +13,7 @@ import type { CSSProperties, KeyboardEvent } from "react";
 import { useRef, useState } from "react";
 
 import { CHAT_MAX, messageParts, uuidV4 } from "../lib/chat";
+import { shownImage } from "../lib/images";
 import { keys, useCommand } from "../lib/queries";
 
 // One chat line and the message box, used by the Chat page.
@@ -37,7 +38,7 @@ function MessageText({
 		<p className="selectable text-sm break-words whitespace-pre-wrap">
 			{messageParts(text, emotes).map((part, i) =>
 				"emote" in part ? (
-					// biome-ignore lint/performance/noImgElement: a Vite app, no next/image; emotes are any https image
+					// biome-ignore lint/performance/noImgElement: a Vite app, no next/image; emotes from titan media only (lib/images.ts)
 					<img
 						alt={part.text}
 						className="mx-px inline-block size-5 align-text-bottom"
@@ -68,6 +69,7 @@ export function MessageRow({
 	item: ChatMessage;
 }) {
 	const { author } = item;
+	const avatar = shownImage(author.avatar);
 	const badge = author.badge ? BADGES[author.badge] : null;
 	if (!first) {
 		return (
@@ -82,12 +84,8 @@ export function MessageRow({
 	return (
 		<li className="flex gap-3 pt-3 pb-0.5">
 			<Avatar className="size-8">
-				{author.avatar ? (
-					<AvatarImage
-						alt=""
-						referrerPolicy="no-referrer"
-						src={author.avatar}
-					/>
+				{avatar ? (
+					<AvatarImage alt="" referrerPolicy="no-referrer" src={avatar} />
 				) : null}
 				<AvatarFallback className="text-[11px]">
 					{author.name.slice(0, 2).toUpperCase()}

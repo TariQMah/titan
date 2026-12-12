@@ -10,6 +10,7 @@ import {
 	uuidV4,
 } from "./chat";
 
+const HAPPY = "https://media.titan.tf/emotes/happy.webp";
 const UUID_V4_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -23,10 +24,10 @@ const msg = (id: string, steamId: string, at: string) =>
 describe("chat helpers", () => {
 	test("emote tokens become images, unknown tokens stay text", () => {
 		expect(
-			messageParts("hi :happy: and :nope: ok", { ":happy:": "u" })
+			messageParts("hi :happy: and :nope: ok", { ":happy:": HAPPY })
 		).toEqual([
 			{ text: "hi " },
-			{ emote: "u", text: ":happy:" },
+			{ emote: HAPPY, text: ":happy:" },
 			{ text: " and :nope: ok" },
 		]);
 		expect(messageParts("12:30 today", {})).toEqual([{ text: "12:30 today" }]);

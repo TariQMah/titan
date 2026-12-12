@@ -1,6 +1,8 @@
 // Pure helpers of the chat page (pages/chat.tsx), kept apart for unit tests.
 import type { ChatMessage } from "@hype/contracts/chat";
 
+import { shownImage } from "./images";
+
 /** Max length of a chat message (`CHAT_MESSAGE_MAX`, @hype/contracts). */
 export const CHAT_MAX = 500;
 /** Poll interval while the window is visible, the same as the website. */
@@ -15,7 +17,10 @@ const EMOTE_RE = /(?<emote>:[^:\s]*(?:::[^:\s]*)*:)/u;
 
 export type Part = { emote: string; text: string } | { text: string };
 
-/** Splits a message into text and emote parts (unknown tokens stay text). */
+/**
+ * Splits a message into text and emote parts. Unknown tokens, and emotes whose
+ * image the launcher may not load (lib/images.ts), stay text.
+ */
 export function messageParts(
 	message: string,
 	emotes: Record<string, string>
@@ -25,7 +30,7 @@ export function messageParts(
 		if (!piece) {
 			continue;
 		}
-		const url = emotes[piece];
+		const url = shownImage(emotes[piece]);
 		const last = parts.at(-1);
 		if (url) {
 			parts.push({ emote: url, text: piece });

@@ -14,6 +14,7 @@ import { AccountSessions } from "../components/account-sessions";
 import { PageBody, PageHeader, Stat } from "../components/page";
 import { SignInPrompt } from "../components/sign-in-prompt";
 import { formatCredits, formatNumber } from "../lib/format";
+import { shownImage } from "../lib/images";
 import { keys, useAccount, useCommand } from "../lib/queries";
 import { errorMessage } from "../lib/tauri";
 
@@ -90,6 +91,7 @@ export function AccountPage() {
 	}
 
 	const { balances } = me;
+	const avatar = shownImage(me.user.image);
 	return (
 		<>
 			<PageHeader
@@ -104,7 +106,9 @@ export function AccountPage() {
 			<PageBody className="space-y-6">
 				<div className="flex items-center gap-4">
 					<Avatar className="size-14">
-						{me.user.image ? <AvatarImage alt="" src={me.user.image} /> : null}
+						{avatar ? (
+							<AvatarImage alt="" referrerPolicy="no-referrer" src={avatar} />
+						) : null}
 						<AvatarFallback>
 							{me.user.name.slice(0, 2).toUpperCase()}
 						</AvatarFallback>
