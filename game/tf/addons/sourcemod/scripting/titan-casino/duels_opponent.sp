@@ -137,7 +137,7 @@ public int Duels_OpponentHandler(Menu menu, MenuAction action, int client, int p
 		Casino_Reply(client, "The opponent is no longer valid.");
 		return 0;
 	}
-	if (StrEqual(info, "withdraw"))
+	if (StrEqual(info, "withdraw") || !TitanArcade_CanPlay(client))
 	{
 		Duels_EmitCancel(client, "withdraw");
 		return 0;

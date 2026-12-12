@@ -6,6 +6,7 @@
 export * from "./catalog";
 export * from "./common";
 export * from "./domains/casino";
+export * from "./domains/casino-arcade";
 export * from "./domains/challenges-contracts";
 export * from "./domains/economy";
 export * from "./domains/farm";

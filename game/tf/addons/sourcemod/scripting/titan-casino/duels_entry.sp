@@ -6,6 +6,11 @@ static const char s_CoinVerbs[][] = { "threw", "flipped", "tossed", "hurled", "c
 
 public Action Command_Coinflip(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	if (Casino_IsHuman(client))
 	{
 		Duels_ShowGameMenu(client, Duel_Coinflip);
@@ -15,6 +20,11 @@ public Action Command_Coinflip(int client, int args)
 
 public Action Command_Rps(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	if (Casino_IsHuman(client))
 	{
 		Duels_ShowGameMenu(client, Duel_Rps);

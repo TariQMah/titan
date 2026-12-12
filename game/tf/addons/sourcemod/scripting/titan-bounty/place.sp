@@ -63,6 +63,11 @@ public int Place_TargetHandler(Menu menu, MenuAction action, int client, int par
 
 public Action Command_SetBounty(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	if (!Casino_IsHuman(client))
 	{
 		return Plugin_Handled;

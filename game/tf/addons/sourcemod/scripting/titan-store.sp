@@ -26,6 +26,7 @@
 #include <titan/version>
 #include <titan/common/stocks>
 #include <titan/events/store>
+#include <titan/arcade>
 
 #include "titan-store/globals.sp"
 #include "titan-store/catalog.sp"

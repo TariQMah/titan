@@ -22,6 +22,12 @@ static const char g_StoreEntries[][] =
 	"casino|Casino|sm_casino|/casino"
 };
 
+/** Hub entries behind the 18+ / `arcade` flag gate (include/titan/arcade.inc). */
+static bool Store_IsArcadeEntry(const char[] id)
+{
+	return StrEqual(id, "chests") || StrEqual(id, "lottery") || StrEqual(id, "giveaways") || StrEqual(id, "casino");
+}
+
 void Store_Init()
 {
 	RegConsoleCmd("sm_store", Command_Store, "The store hub");
@@ -52,9 +58,14 @@ void Store_Menu(int client)
 	}
 	menu.SetTitle("Store\nWallet Balance: %s\n \n", balance);
 	char parts[4][64];
+	bool arcade = TitanArcade_Shown(client);
 	for (int i = 0; i < sizeof(g_StoreEntries); i++)
 	{
 		ExplodeString(g_StoreEntries[i], "|", parts, sizeof(parts), sizeof(parts[]));
+		if (!arcade && Store_IsArcadeEntry(parts[0]))
+		{
+			continue;
+		}
 		menu.AddItem(g_StoreEntries[i], parts[1]);
 	}
 	menu.ExitBackButton = true;
@@ -88,6 +99,10 @@ public int Store_MenuHandler(Menu menu, MenuAction action, int client, int item)
 	menu.GetItem(item, entry, sizeof(entry));
 	char parts[4][64];
 	ExplodeString(entry, "|", parts, sizeof(parts), sizeof(parts[]));
+	if (Store_IsArcadeEntry(parts[0]) && !TitanArcade_CanPlay(client))
+	{
+		return 0;
+	}
 	if (StrEqual(parts[0], "backpack"))
 	{
 		Command_Inventory(client, 0);

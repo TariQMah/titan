@@ -4,12 +4,22 @@
 
 public Action Command_CoinBet(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	Duels_SetBet(client, Duel_Coinflip);
 	return Plugin_Handled;
 }
 
 public Action Command_RpsBet(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	Duels_SetBet(client, Duel_Rps);
 	return Plugin_Handled;
 }

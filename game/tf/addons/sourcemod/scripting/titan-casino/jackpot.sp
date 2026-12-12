@@ -95,6 +95,11 @@ static float Jackpot_Chance(int cents)
 
 public Action Command_Jackpot(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	char amount[32];
 	GetCmdArgString(amount, sizeof(amount));
 	Jackpot_Command(client, amount);

@@ -90,6 +90,11 @@ int Towers_CurrentPayout(int client)
 
 public Action Command_Towers(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	char amount[32];
 	GetCmdArgString(amount, sizeof(amount));
 	Towers_Command(client, amount);

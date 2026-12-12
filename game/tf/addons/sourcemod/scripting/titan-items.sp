@@ -27,6 +27,7 @@
 #include <titan/common/format>
 #include <titan/common/motd>
 #include <titan/items>
+#include <titan/arcade>
 
 #undef REQUIRE_PLUGIN
 #include <titan/effects>

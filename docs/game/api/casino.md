@@ -1183,6 +1183,30 @@ _None declared yet._
 
 ## Snapshot sections
 
+### Section `arcade` (private)
+
+The in-game casino gate, the website's rule: `enabled` is the `arcade` feature flag (off hides every casino, coinflip, bounty, farm and chest command and menu row) and `adult` is whether the linked account confirmed 18 or older. Refetched for every player in game when the flag is switched and for the player when the answer changes.
+
+Hot paths: none
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "adult": {
+      "type": "boolean"
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "adult",
+    "enabled"
+  ]
+}
+```
+
 ### Section `bounty` (private)
 
 Open bounties on the player (legacy Client_CheckBounty, row 153): total reward and count. `bounty.openCents` is patched hot by place/claim.

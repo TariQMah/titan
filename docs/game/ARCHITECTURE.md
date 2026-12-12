@@ -1649,8 +1649,7 @@ Every steamId-bearing handler receives a non-null `userId`/`profile`.
 ## 12. Snapshot and server section catalogue
 
 These field names are the **cross-domain contract**. Other plugins read them by path, so a
-rename is a breaking change. Revision 2 fixes the path contradictions of revision 1: weekly
-hours, unread notifications and creator links live in `social` only.
+rename is a breaking change. Revision 2 fixes the path contradictions of revision 1: weekly hours, unread notifications and creator links live in `social` only.
 
 | Section | Owner | Visibility | Key fields |
 |---|---|---|---|
@@ -1667,6 +1666,7 @@ hours, unread notifications and creator links live in `social` only.
 | `contracts` | challenges-contracts | private | `active{runId, name, author, level, kind:"score"\|"tasks", goal, score, tasks[{id, name, goal, progress, filter}], acceptedAt, deadline, status, rewards[]}` |
 | `community` | challenges-contracts | public | `weekId, contribution` |
 | `bounty` | casino | private | `openCents` |
+| `arcade` | casino | private | `adult, enabled`: the in-game casino gate (`arcade` flag, linked account 18+); include/titan/arcade.inc refuses without it |
 | `roles` | server-admin | private | `flags, immunity, group, expiresAt, siteRole` |
 | `bans` | server-admin | private | `active{reason, expiresAt, permanent}` or `null` |
 | `cheats` | store | private | `items[{key, expiresAt}]` (active personal cheat codes, unix seconds, sorted by key) |

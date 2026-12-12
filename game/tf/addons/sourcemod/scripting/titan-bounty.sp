@@ -26,6 +26,7 @@
 #include <titan/common/time>
 #include <titan/common/format>
 #include <titan/casino>
+#include <titan/arcade>
 #include <titan/events/casino>
 #undef REQUIRE_PLUGIN
 #include <titan/law>

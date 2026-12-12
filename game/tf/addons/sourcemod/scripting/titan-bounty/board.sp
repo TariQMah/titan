@@ -17,6 +17,11 @@ void Board_Init()
 
 public Action Command_Bounties(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	if (Casino_IsHuman(client))
 	{
 		s_Page[client] = 0;

@@ -35,6 +35,11 @@ void Menu_Init()
 
 public Action Command_Casino(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	if (!Casino_IsHuman(client))
 	{
 		return Plugin_Handled;
@@ -89,6 +94,10 @@ public int Menu_HubHandler(Menu menu, MenuAction action, int client, int param)
 
 static void Menu_Play(int client)
 {
+	if (!TitanArcade_CanPlay(client))
+	{
+		return;
+	}
 	switch (s_Selected[client])
 	{
 		case Game_Bounty: FakeClientCommand(client, "sm_bounty");

@@ -16,6 +16,7 @@
 #include <titan/api>
 #include <titan/version>
 #include <titan/common/chat>
+#include <titan/arcade>
 #include <titan/common/format>
 #include <titan/common/time>
 #include <titan/events/farm>
@@ -66,6 +67,11 @@ public void OnClientDisconnect(int client)
 
 public Action Command_Farm(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	if (Farm_IsHuman(client))
 	{
 		Menu_Load(client);

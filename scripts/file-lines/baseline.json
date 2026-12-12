@@ -33,7 +33,7 @@
   "apps/web/src/components/workshop/submission-form.tsx": 697,
   "apps/web/src/flair.css": 767,
   "apps/web/src/micro.css": 823,
-  "docs/game/ARCHITECTURE.md": 2640,
+  "docs/game/ARCHITECTURE.md": 2633,
   "game/tf/addons/sourcemod/scripting/titan-api/outbox.sp": 750,
   "game/tf/addons/sourcemod/scripting/titan-api/sync.sp": 1062,
   "packages/auth/src/plugins/steam.ts": 597,

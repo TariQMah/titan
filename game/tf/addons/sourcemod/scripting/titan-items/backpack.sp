@@ -70,6 +70,11 @@ public Action Command_Inventory(int client, int args)
 
 public Action Command_Chests(int client, int args)
 {
+	Action gate;
+	if (!TitanArcade_Command(client, gate))
+	{
+		return gate;
+	}
 	if (Items_IsHuman(client))
 	{
 		Backpack_Open(client, View_Chests, "");

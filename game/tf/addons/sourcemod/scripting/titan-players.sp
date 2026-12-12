@@ -30,6 +30,7 @@
 #undef REQUIRE_PLUGIN
 #include <idlesystem>
 #include <titan/items>
+#include <titan/arcade>
 #define REQUIRE_PLUGIN
 
 #include "titan-players/globals.sp"

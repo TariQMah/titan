@@ -56,6 +56,14 @@ public Action Command_Web(int client, int args)
 	WebCommand cmd;
 	if (s_WebCommands.GetArray(command, cmd, sizeof(cmd)))
 	{
+		if (StrEqual(cmd.path, "/lottery") || StrEqual(cmd.path, "/giveaways"))
+		{
+			Action gate;
+			if (!TitanArcade_Command(client, gate))
+			{
+				return gate;
+			}
+		}
 		Web_Open(client, cmd.title, cmd.path);
 	}
 	return Plugin_Handled;

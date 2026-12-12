@@ -189,6 +189,10 @@ bool Use_Start(int client, const char[] inventoryId, const char[] fn, const char
 		Titan_PrintToChat(client, "\x07FF4040Please wait for your previous item to finish opening.");
 		return false;
 	}
+	if (kind == Use_Chest && !TitanArcade_CanPlay(client))
+	{
+		return false;
+	}
 	if (kind == Use_CheatCode && !LibraryExists(USE_CHEATS_LIBRARY))
 	{
 		Titan_PrintToChat(client, "\x07FF4040Cheat codes cannot be used on this server. The item was not consumed.");

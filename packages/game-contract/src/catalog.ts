@@ -13,6 +13,8 @@ export interface ReservedSection {
 
 /** Player snapshot sections (§12). */
 export const SNAPSHOT_SECTIONS = {
+	/** The in-game casino gate: the `arcade` flag and the 18+ answer (casino). */
+	arcade: { hotPaths: [], owner: "casino", visibility: "private" },
 	battlepass: { hotPaths: [], owner: "quests-law", visibility: "public" },
 	bans: { hotPaths: [], owner: "server-admin", visibility: "private" },
 	bounty: {

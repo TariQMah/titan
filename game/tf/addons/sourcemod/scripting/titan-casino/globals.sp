@@ -55,9 +55,14 @@ int Casino_MapTimeLeft()
 	return left;
 }
 
-/** Emit an immediate casino event for a client; false (and a message) when not queued. */
+/** Emit an immediate casino event for a client; false (and a message) when refused or not queued. */
 bool Casino_Emit(int client, const char[] type, JSONObject payload, TitanEmitFlags flags, char[] eventId, int eventIdLen)
 {
+	// The 18+ / `arcade` flag gate (include/titan/arcade.inc); it printed its own line.
+	if (!StrEqual(type, TITAN_EV_CASINO_TOWERS_CASHOUT) && !TitanArcade_CanPlay(client))
+	{
+		return false;
+	}
 	bool queued = g_bApi && TitanAPI_EmitEx(client, type, payload, flags, eventId, eventIdLen);
 	if (!queued)
 	{
