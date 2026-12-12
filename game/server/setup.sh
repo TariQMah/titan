@@ -53,12 +53,24 @@ say() { echo "$(TZ=Asia/Singapore date '+%F %T') SGT setup: $*" | tee -a "$LOG";
 # Write stdin to $1 (mode $2) as the tf2 user, through a temp file and mv -T: the game's folders
 # belong to tf2, so root never writes, chmods or chowns through a link tf2 could have put there.
 tf2_write() { sudo -u tf2 sh -c 'umask 077; t=$(mktemp "$1.XXXXXX") && cat > "$t" && chmod "$2" "$t" && mv -fT "$t" "$1"' sh "$1" "$2"; }
-# Copy files into a tf2 folder: install removes what is at the target first (no write through a link).
-tf2_install() { install -o tf2 -g tf2 -m 644 "$@"; }
-# Root still creates folders and copies files under the game tree (vendor.sh, mkdir, install, mv,
-# cp). tf2 owns that tree, so a hijacked game process could swap a FOLDER for a link and make root
-# write or chown outside it. Stop before any such step when a folder on the way is a link, or when
-# anything under tf/addons or tf/cfg is a link (a stock install has none).
+# Copy files into a tf2 folder, as tf2 (the sources under /srv/titan are world-readable).
+tf2_install() { sudo -u tf2 install -m 644 "$@"; }
+# Run a command as tf2. Every step that writes under /srv/tf2 goes through tf2_write, tf2_install or
+# this: tf2 owns that tree and the game keeps running during setup, so a hijacked game process could
+# swap a folder for a link at any moment. As tf2, such a link only reaches what tf2 could write anyway.
+as_tf2() { sudo -u tf2 "$@"; }
+# Older setup.sh versions wrote these as root. Give them back to tf2 once, before tf2 writes in them.
+# (chown -R does not follow links; it runs only while a root-owned file is left.)
+tf2_own() {
+	local d l=()
+	for d in "$T/steamcmd" "$TF/addons" "$TF/cfg" "$TF/maps"; do [[ -d $d && ! -L $d ]] && l+=("$d"); done
+	[[ ${#l[@]} -gt 0 && -n $(find "${l[@]}" ! -user tf2 -print -quit) ]] || return 0
+	# a hard link tf2 made to a root file would be chowned too: only with the kernel guard on (Ubuntu default)
+	[[ $(sysctl -n fs.protected_hardlinks 2>/dev/null) == 1 ]] || { say "STOP: root-owned files under ${l[*]} and fs.protected_hardlinks is off; chown them to tf2 by hand"; exit 3; }
+	chown -R tf2:tf2 "${l[@]}"; say "gave root-owned files under ${l[*]} back to tf2"
+}
+# Second guard (root no longer writes in the game tree): stop when a folder on the way is a link, or
+# when anything under tf/addons or tf/cfg is a link (a stock install has none).
 no_links() {
 	local d l
 	for d in "$T/steamcmd" "$SRV" "$TF" "$TF/addons" "$TF/cfg" "$TF/maps"; do
@@ -91,6 +103,7 @@ if [[ "${TITAN_SETUP_INNER:-}" != 1 ]]; then
 		$([[ $RESTART == yes ]] && echo --restart) $([[ $RESTART == no ]] && echo --no-restart)
 fi
 G=$SRC/game
+cd /   # tf2 steps run from here: the caller's folder may be closed to tf2 (find, vendor.sh)
 COMMIT=$(git -C "$SRC" rev-parse --short=12 HEAD)
 say "titan $COMMIT ($REF)"
 
@@ -141,13 +154,14 @@ if ! dpkg -s "${need[@]}" >/dev/null 2>&1; then
 	apt-get install -y -qq "${need[@]}" >/dev/null
 fi
 id tf2 >/dev/null 2>&1 || useradd -m -d $T -s /bin/bash tf2
-no_links
-mkdir -p $T/steamcmd
-if [[ ! -x $T/steamcmd/steamcmd.sh ]]; then
-	curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C $T/steamcmd
-fi
-chown -R tf2:tf2 $T/steamcmd   # -R does not follow links
 chown -h tf2:tf2 $T
+chmod 755 "$R"   # tf2 reads the checkout, the build and the vendor cache from here
+no_links
+tf2_own
+as_tf2 mkdir -p $T/steamcmd
+if [[ ! -x $T/steamcmd/steamcmd.sh ]]; then
+	curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | as_tf2 tar -xz -C $T/steamcmd
+fi
 if [[ ! -f $TF/steam.inf ]]; then
 	say "installing TF2 (about 14 GB, 10 to 30 minutes)"
 	ok=0
@@ -164,10 +178,13 @@ say "TF2 $(grep -m1 PatchVersion $TF/steam.inf | tr -dc '0-9.')"
 
 # ------------------------------------------------------------------ 2+3. runtime
 no_links
+tf2_own
+# root downloads and checks the archives into its own cache; tf2 installs from it (read-only for tf2)
 export VENDOR_CACHE=$R/vendor-cache
-bash "$G/scripts/vendor.sh" install "$TF" >>"$LOG" 2>&1 || { say "vendor install FAILED (see $LOG)"; exit 1; }
+bash "$G/scripts/vendor.sh" verify >>"$LOG" 2>&1 || { say "vendor download FAILED (see $LOG)"; exit 1; }
+chmod -R a+rX "$VENDOR_CACHE"
+as_tf2 env VENDOR_CACHE="$VENDOR_CACHE" bash "$G/scripts/vendor.sh" install "$TF" >>"$LOG" 2>&1 || { say "vendor install FAILED (see $LOG)"; exit 1; }
 # Metamod loads SourceMod through this file; vendor.sh copies only the metamod binaries, not it.
-chown -h tf2:tf2 "$TF/addons/metamod"
 printf '"Metamod Plugin"\n{\n\t"alias"\t\t"sourcemod"\n\t"file"\t\t"addons/sourcemod/bin/sourcemod_mm"\n}\n' | tf2_write "$TF/addons/metamod/sourcemod.vdf" 644
 
 # ------------------------------------------------------------------ 4. plugins
@@ -193,11 +210,11 @@ if [[ ${#list[@]} -gt 0 ]]; then
 fi
 rm -rf "$BUILD.old"; [[ -d $BUILD ]] && mv "$BUILD" "$BUILD.old"; mv "$BUILD.new" "$BUILD"
 echo "$COMMIT" > "$BUILD/COMMIT"
+chmod -R a+rX "$BUILD"
 
 # install: titan plugins + chosen stock plugins; everything else goes to plugins/disabled
 no_links
-mkdir -p "$SM/plugins/disabled" "$SM/data/sqlite" "$SM/configs/titan" "$SM/gamedata"
-chown -R tf2:tf2 "$TF/addons" "$TF/cfg"   # -R does not follow links
+as_tf2 mkdir -p "$SM/plugins/disabled" "$SM/data/sqlite" "$SM/configs/titan" "$SM/gamedata"
 want=" titan-mapfetch.smx "
 for f in "$BUILD"/plugins/*.smx; do tf2_install "$f" "$SM/plugins/"; want+="$(basename "$f") "; done
 for p in $TITAN_SM_STOCK; do
@@ -206,14 +223,14 @@ for p in $TITAN_SM_STOCK; do
 	[[ -f $s ]] && { tf2_install "$s" "$SM/plugins/"; want+="$p.smx "; } || say "stock plugin $p not in SourceMod: skipped"
 done
 for f in "$SM"/plugins/*.smx; do
-	[[ $want == *" $(basename "$f") "* ]] || { mv -f "$f" "$SM/plugins/disabled/"; say "disabled $(basename "$f")"; }
+	[[ $want == *" $(basename "$f") "* ]] || { as_tf2 mv -f "$f" "$SM/plugins/disabled/"; say "disabled $(basename "$f")"; }
 done
 # data the titan plugins read (never api.cfg / secrets.cfg: those hold the key, see the key slot below)
 tf2_install "$G/tf/addons/sourcemod/gamedata/tf2.titan.txt" "$SM/gamedata/"
 tf2_install "$G/tf/addons/sourcemod/configs/titan/bootstrap.default.json" "$G/tf/addons/sourcemod/configs/titan/precache.default.txt" "$SM/configs/titan/"
-cp -rn "$BUILD/sm/addons/sourcemod/translations/." "$SM/translations/" 2>/dev/null || true
-cp -rn "$BUILD/sm/addons/sourcemod/configs/." "$SM/configs/" 2>/dev/null || true   # stock defaults only where missing
-cp -rn "$BUILD/sm/cfg/sourcemod" "$TF/cfg/" 2>/dev/null || true
+as_tf2 cp -rn "$BUILD/sm/addons/sourcemod/translations/." "$SM/translations/" 2>/dev/null || true
+as_tf2 cp -rn "$BUILD/sm/addons/sourcemod/configs/." "$SM/configs/" 2>/dev/null || true   # stock defaults only where missing
+as_tf2 cp -rn "$BUILD/sm/cfg/sourcemod" "$TF/cfg/" 2>/dev/null || true
 
 # ------------------------------------------------------------------ 5. config, secrets, admins
 S=$R/secrets
@@ -294,13 +311,13 @@ c=$SM/configs
 } | tf2_write "$c/admins_simple.ini" 644
 n=$(grep -c '"@titan-admins"' "$c/admins_simple.ini" || true)   # the loop ran in a subshell
 say "$n titan-admins"
-chown -R tf2:tf2 "$TF/addons" "$TF/cfg" "$R/state"   # -R does not follow links
+chown -R tf2:tf2 "$R/state"   # the map helper's state (-R does not follow links)
 
 # ------------------------------------------------------------------ 6. tools, map helper, rotation maps
 no_links
 mkdir -p "$R/bin"
 install -m 755 "$G/server/mapfetch.py" "$G/server/tf2-update.sh" "$G/server/rcon.py" "$G/server/players.py" "$R/bin/"
-mkdir -p "$TF/maps"; chown -h tf2:tf2 "$TF/maps"
+as_tf2 mkdir -p "$TF/maps"
 say "fetching the rotation's maps"
 sudo -u tf2 python3 "$R/bin/mapfetch.py" rotation 2>>"$LOG" | while read -r l; do say "  $l"; done || true
 
@@ -369,7 +386,7 @@ OnUnitActiveSec=1h
 WantedBy=timers.target
 UNIT
 cat > /etc/cron.d/titan-tf2-clean <<'CRON'
-30 4 * * * root find /srv/tf2/server/tf/demos /srv/tf2/server/tf/logs /srv/tf2/server/tf/addons/sourcemod/logs -type f -mtime +7 -delete 2>/dev/null; /usr/bin/sudo -u tf2 /usr/bin/python3 /srv/titan/bin/mapfetch.py evict >/dev/null 2>&1
+30 4 * * * tf2 find /srv/tf2/server/tf/demos /srv/tf2/server/tf/logs /srv/tf2/server/tf/addons/sourcemod/logs -type f -mtime +7 -delete 2>/dev/null; /usr/bin/python3 /srv/titan/bin/mapfetch.py evict >/dev/null 2>&1
 CRON
 systemctl daemon-reload
 systemctl enable -q titan-mapfetch.service titan-tf2.service titan-tf2-update.timer

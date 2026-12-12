@@ -35,9 +35,13 @@ For a production server, pin the commit: `TITAN_REF=<sha>` (or `--ref <sha>`) an
 URL at that sha instead of `main`, so a push to `main` does not reach the server's root shell on
 its next setup run.
 
-`setup.sh` runs as root but writes config files as `tf2`, and stops (exit 3) before touching the
-game tree when a folder on the way, or anything under `tf/addons` or `tf/cfg`, is a symbolic link
-(a stock install has none). Remove the link and run it again.
+`setup.sh` runs as root, but everything it writes under `/srv/tf2` (SteamCMD, the Metamod and
+SourceMod install, plugins, configs, maps) is written by the `tf2` user. Root keeps only
+`/srv/titan`, `/etc/titan` and systemd: root downloads and checks the vendor archives into
+`/srv/titan/vendor-cache`, and `tf2` installs from there. As a second guard it stops (exit 3) when
+a folder on the way, or anything under `tf/addons` or `tf/cfg`, is a symbolic link (a stock
+install has none). Remove the link and run it again. Files that older versions left owned by
+root are given back to `tf2` once (only with `fs.protected_hardlinks` on, the Ubuntu default).
 
 ### Settings: `/etc/titan/server.env`
 

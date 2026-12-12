@@ -12,7 +12,7 @@ upd(){ for i in 1 2 3; do sudo -u tf2 "$S" +force_install_dir "$T" +login anonym
 ver(){ grep -m1 PatchVersion "$T/tf/steam.inf" | tr -dc '0-9.'; }
 if [ "${1:-}" = "--boot" ]; then
   b=$(ver); if upd; then say "boot update ok: $b -> $(ver)"; else say "boot update FAILED, starting $b"; fi
-  chown -R tf2:tf2 "$T/tf/addons" "$T/tf/cfg"; exit 0
+  exit 0   # no chown here: root does not write in the game tree (setup.sh gives old root files back)
 fi
 v=$(ver | tr -d '.')
 up=$(curl -fsS -m 20 "https://api.steampowered.com/ISteamApps/UpToDateCheck/v1/?appid=440&version=$v" | jq -r '.response.up_to_date' 2>/dev/null)
