@@ -201,7 +201,10 @@ done
 list=()
 for p in $TITAN_PLUGINS; do
 	[[ $p =~ ^titan-[a-z0-9-]+$ ]] || { say "bad plugin name $p"; exit 2; }
-	[[ $p == titan-admin ]] && { say "titan-admin needs the Game API key (it kicks every player without it): skipped"; continue; }
+	# The key slot (below) installs the key in this same run: skip only when there is no key to install.
+	if [[ $p == titan-admin ]] && ! [[ -s $R/secrets/api-token && -n ${TITAN_API_URL:-} ]]; then
+		say "titan-admin needs the Game API key (it kicks every player without it): skipped"; continue
+	fi
 	list+=("$p.sp")
 done
 if [[ ${#list[@]} -gt 0 ]]; then

@@ -52,7 +52,7 @@ run `setup.sh` again.
 |---|---|---|
 | `TITAN_HOSTNAME` | `titan.tf \| Test Server` | |
 | `TITAN_PORT`, `TITAN_MAXPLAYERS`, `TITAN_MAP` | `27015`, `24`, `ctf_2fort` | |
-| `TITAN_PLUGINS` | `titan-api titan-law titan-server titan-chat titan-maps titan-seasonal titan-mvm` | the set that is safe without a Game API key; `titan-admin` is always skipped until the key exists (it kicks every player without ban data) |
+| `TITAN_PLUGINS` | `titan-api titan-law titan-server titan-chat titan-maps titan-seasonal titan-mvm` | the set that is safe without a Game API key; `titan-admin` is skipped while there is no key (`secrets/api-token` and `TITAN_API_URL`; it kicks every player without ban data), and built when the key is installed in the same run |
 | `TITAN_SM_STOCK` | the `keep` list of `game/vendor/stock-plugins.json` plus `mapchooser nominations rockthevote` | |
 | `TITAN_MAP_CAP_GB` | `15` | most space downloaded maps may take |
 | `TITAN_MIN_FREE_PCT` | `20` | share of the disk that stays free after a download |
