@@ -4,12 +4,15 @@ import type { QueryKey } from "@tanstack/react-query";
 export const keys = {
 	account: ["account"],
 	backups: ["backups"],
+	chatChannels: ["chat", "channels"],
 	content: ["content"],
 	custom: ["custom"],
 	game: ["game"],
 	info: ["info"],
 	notifications: ["notifications"],
 	servers: ["servers"],
+	sessions: ["sessions"],
 	settings: ["settings"],
 	update: ["update"],
+	windowChrome: ["window-chrome"],
 } as const satisfies Record<string, QueryKey>;

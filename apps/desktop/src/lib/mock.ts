@@ -2,6 +2,7 @@
 // Keeps state in memory and simulates progress events so every screen can be
 // exercised and screenshotted with `vite dev`.
 
+import { createAccountMock } from "./mock-account";
 import { createUpdaterMock } from "./mock-updates";
 import type {
 	Account,
@@ -46,8 +47,10 @@ export function mockListen<E extends keyof Events>(
  * - `account-offline`: a session exists but the API is unreachable;
  * - `servers-error`: the server list fails to load;
  * - `no-packs`, `no-servers`: the API answers with an empty pack / server list;
- * - `notifications-error`: the unread notifications fail to load (e.g. the
+ * - `notifications-error`: the notifications fail to load (e.g. the
  *   response does not deserialize);
+ * - `chat-error`: the chat channels fail to load;
+ * - `caption-custom`: the UI draws the window caption (Windows 10);
  * - `no-auto-update`: auto-update content is off;
  * - `update-downloading`, `update-ready`: see mock-updates.ts.
  */
@@ -58,33 +61,6 @@ const scenarios = new Set(
 				.split(",")
 				.filter(Boolean)
 );
-
-const notifications = [
-	{
-		category: "economy",
-		createdAt: new Date(Date.now() - 600_000).toISOString(),
-		id: "n1",
-		message: "You received 500 credits from a giveaway.",
-		read: false,
-		title: "Giveaway won",
-	},
-	{
-		category: "social",
-		createdAt: new Date(Date.now() - 7_200_000).toISOString(),
-		id: "n2",
-		message: "Scout liked your post.",
-		read: false,
-		title: "New like",
-	},
-	{
-		category: "servers",
-		createdAt: new Date(Date.now() - 86_400_000).toISOString(),
-		id: "n3",
-		message: "Titan EU #3 is now online.",
-		read: false,
-		title: "Server update",
-	},
-];
 
 const MB = 1024 * 1024;
 const NOW = Math.floor(Date.now() / 1000);
@@ -483,9 +459,17 @@ type Impl = {
 };
 
 const updater = createUpdaterMock(scenarios, emit, mockError);
+const signedIn = createAccountMock(scenarios, mockError, {
+	account: () => account,
+	signOut: () => {
+		account = null;
+		emit("auth://changed", false);
+	},
+});
 
 const impl: Impl = {
 	...updater.commands,
+	...signedIn.commands,
 	app_info: () => ({
 		arch: "x86_64",
 		logDir: "~/.local/share/tf.titan.desktop/logs",
@@ -563,15 +547,6 @@ const impl: Impl = {
 			);
 		}
 		return account;
-	},
-	get_notifications: () => {
-		if (scenarios.has("notifications-error")) {
-			throw mockError(
-				"JSON",
-				"error decoding response body: missing field `id`"
-			);
-		}
-		return notifications;
 	},
 	get_settings: () => settings,
 	install_content_pack: ({ key, mode }) => {

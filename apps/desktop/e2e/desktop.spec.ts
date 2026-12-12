@@ -5,7 +5,14 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-const PAGES = ["content", "custom", "servers", "account", "settings"] as const;
+const PAGES = [
+	"content",
+	"custom",
+	"servers",
+	"chat",
+	"account",
+	"settings",
+] as const;
 
 /** Console errors and failed requests seen by the page. */
 function watch(page: Page) {
@@ -63,6 +70,8 @@ test.describe("every page", () => {
 		await expect(html).toHaveClass(/dark/u);
 		await page.getByRole("button", { name: "Toggle theme" }).click();
 		await expect(html).toHaveClass(/light/u);
+		// A reload while Vite still serves the lazy mock modules aborts them.
+		await page.waitForLoadState("networkidle");
 		await page.reload();
 		await expect(html).toHaveClass(/light/u);
 		expect(problems).toEqual([]);

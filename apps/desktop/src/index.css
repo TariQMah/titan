@@ -119,6 +119,63 @@ textarea,
 	transform: translateY(1px);
 }
 
+/*
+ * The window frame: the whole window is the sidebar colour (the Windows 11
+ * caption is tinted the same, src-tauri/src/window_chrome.rs) and the page
+ * sits on it as an inset panel, so the caption strip reads as part of the app.
+ */
+.ln-main {
+	border-top: 1px solid var(--border);
+	border-left: 1px solid var(--border);
+	border-top-left-radius: 0.875rem;
+}
+
+/* Windows-style caption buttons (components/title-bar.tsx). */
+.ln-caption-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 46px;
+	color: var(--foreground);
+	transition: background-color 120ms linear;
+}
+.ln-caption-btn:hover {
+	background: color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+.ln-caption-btn:active {
+	background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+.ln-caption-btn:active svg {
+	opacity: 0.8;
+}
+.ln-caption-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+.ln-caption-close:hover {
+	color: #fff;
+	background: #c42b1c;
+}
+.ln-caption-close:active {
+	color: #fff;
+	background: color-mix(in srgb, #c42b1c 90%, transparent);
+}
+/* An inactive window dims its glyphs until they are hovered. */
+[data-window-focused="false"] .ln-caption-btn:not(:hover) svg {
+	opacity: 0.45;
+}
+
+/* Player name colours (hex from the site), kept readable in both themes. */
+.ln-name {
+	color: color-mix(in oklab, var(--name, var(--foreground)) 70%, black);
+}
+.dark .ln-name {
+	color: color-mix(in oklab, var(--name, var(--foreground)) 62%, white);
+}
+.ln-name:not([style]) {
+	color: var(--foreground);
+}
+
 /* Page header actions are round, like the website's buttons and search. */
 .ln-header [data-slot="button"],
 .ln-header [data-slot="input"] {

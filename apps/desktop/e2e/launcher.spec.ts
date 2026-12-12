@@ -1,0 +1,158 @@
+// Signed-in launcher features against the browser mock (src/lib/mock-account.ts):
+// chat, account notifications and devices, and the drawn window caption.
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+async function open(page: Page, hash: string, mocks: string[]) {
+	await page.goto(`/?mock=${[...mocks, "no-auto-update"].join(",")}#${hash}`);
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+test.describe("chat", () => {
+	test("signed out: sign-in prompt, no channels", async ({ page }) => {
+		await open(page, "chat", []);
+		await expect(
+			page.getByRole("button", { name: "Sign in through Steam" })
+		).toBeVisible();
+		await expect(
+			page.getByRole("navigation", { name: "Chat channels" })
+		).toHaveCount(0);
+	});
+
+	test("reads a channel with emotes and pages older messages", async ({
+		page,
+	}) => {
+		await open(page, "chat", ["signed-in"]);
+		const log = page.getByRole("log", { name: "Global messages" });
+		await expect(log.getByText("on my way, launching now")).toBeVisible();
+		await expect(log.getByRole("img", { name: ":happy:" })).toBeVisible();
+		await expect(log.getByText("gg on round 1", { exact: true })).toHaveCount(
+			0
+		);
+		await log.getByRole("button", { name: "Load older messages" }).click();
+		await expect(
+			log.getByText("gg on round 1", { exact: true })
+		).toBeAttached();
+		await expect(
+			log.getByRole("button", { name: "Load older messages" })
+		).toHaveCount(0);
+	});
+
+	test("sends with Enter and shows the reply from the next poll", async ({
+		page,
+	}) => {
+		await open(page, "chat", ["signed-in"]);
+		const box = page.getByRole("textbox", { name: "Message" });
+		const send = page.getByRole("button", { name: "Send" });
+		await expect(send).toBeDisabled();
+		await box.fill("hello from the launcher");
+		await box.press("Shift+Enter");
+		await box.pressSequentially("second line");
+		await box.press("Enter");
+		const log = page.getByRole("log", { name: "Global messages" });
+		await expect(
+			log.getByText(/hello from the launcher\s+second line/u)
+		).toBeVisible();
+		await expect(box).toHaveValue("");
+		await expect(log.getByText("nice, see you there")).toBeVisible({
+			timeout: 10_000,
+		});
+		// Shown once: the poll does not repeat our own line.
+		await expect(log.getByText(/hello from the launcher/u)).toHaveCount(1);
+	});
+
+	test("a message over 500 characters can't be sent", async ({ page }) => {
+		await open(page, "chat", ["signed-in"]);
+		const box = page.getByRole("textbox", { name: "Message" });
+		await box.fill("a".repeat(501));
+		await expect(page.getByText("501/500")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+	});
+
+	test("switching channels shows that channel; offline servers are not listed", async ({
+		page,
+	}) => {
+		await open(page, "chat", ["signed-in"]);
+		const nav = page.getByRole("navigation", { name: "Chat channels" });
+		await expect(nav.getByRole("button", { name: /Titan Asia/u })).toHaveCount(
+			0
+		);
+		await nav.getByRole("button", { name: /Titan US #1/u }).click();
+		const log = page.getByRole("log", { name: /Titan US #1/u });
+		await expect(log.getByText("wave 4 tank incoming")).toBeVisible();
+		await expect(log.getByText("on my way, launching now")).toHaveCount(0);
+	});
+
+	test("channels that fail to load show an error with a retry", async ({
+		page,
+	}) => {
+		await open(page, "chat", ["signed-in", "chat-error"]);
+		await expect(page.getByRole("alert")).toContainText("Couldn't load chat", {
+			timeout: 15_000,
+		});
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+	});
+});
+
+test.describe("account", () => {
+	test("Mark all read clears the unread count", async ({ page }) => {
+		await open(page, "account", ["signed-in"]);
+		await expect(page.getByText("3 unread")).toBeVisible({ timeout: 15_000 });
+		await page.getByRole("button", { name: "Mark all read" }).click();
+		await expect(page.getByText(/\d+ unread$/u)).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: "Mark all read" })
+		).toHaveCount(0);
+	});
+
+	test("devices: sign out one, then everywhere else after confirming", async ({
+		page,
+	}) => {
+		await open(page, "account", ["signed-in"]);
+		await expect(page.getByText("This device")).toBeVisible({
+			timeout: 15_000,
+		});
+		await page
+			.getByRole("button", { name: "Sign out Chrome on Windows" })
+			.click();
+		await expect(page.getByText("Chrome on Windows")).toHaveCount(0);
+
+		await page
+			.getByRole("button", { name: "Sign out everywhere else" })
+			.click();
+		const dialog = page.getByRole("alertdialog");
+		await expect(dialog).toContainText("Sign out 1 other device?");
+		await dialog.getByRole("button", { name: "Keep them" }).click();
+		await expect(page.getByText("Safari on iOS")).toBeVisible();
+
+		await page
+			.getByRole("button", { name: "Sign out everywhere else" })
+			.click();
+		await page.getByRole("button", { name: "Sign out others" }).click();
+		await expect(page.getByText("Safari on iOS")).toHaveCount(0);
+		await expect(page.getByText("This device")).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Sign out everywhere else" })
+		).toHaveCount(0);
+	});
+});
+
+test.describe("window caption", () => {
+	test("Windows 11 keeps the system caption: no drawn buttons", async ({
+		page,
+	}) => {
+		await open(page, "content", []);
+		await expect(page.getByRole("button", { name: "Minimise" })).toHaveCount(0);
+	});
+
+	test("Windows 10 draws the caption in the app header", async ({ page }) => {
+		await open(page, "content", ["caption-custom"]);
+		await expect(page.getByRole("button", { name: "Minimise" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+		await page.getByRole("button", { name: "Maximise" }).click();
+		await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
+		const close = page.getByRole("button", { name: "Close" });
+		await close.hover();
+		await expect(close).toHaveCSS("background-color", "rgb(196, 43, 28)");
+	});
+});

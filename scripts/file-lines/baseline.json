@@ -4,7 +4,7 @@
   "apps/desktop/src-tauri/src/content/mod.rs": 1058,
   "apps/desktop/src-tauri/src/custom/backup.rs": 772,
   "apps/desktop/src-tauri/src/custom/mod.rs": 511,
-  "apps/desktop/src/lib/mock.ts": 780,
+  "apps/desktop/src/lib/mock.ts": 755,
   "apps/desktop/src/pages/content.tsx": 542,
   "apps/server/scripts/game-probe/index.ts": 1204,
   "apps/server/scripts/game-sim.ts": 1318,

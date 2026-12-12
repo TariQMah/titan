@@ -1,7 +1,9 @@
 import { Button } from "@hype/ui/components/button";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
 import {
 	FolderOpenIcon,
+	MessagesSquareIcon,
 	MoonIcon,
 	PackageIcon,
 	PlayIcon,
@@ -15,9 +17,11 @@ import { toast } from "sonner";
 
 import { TitanMark } from "./components/logo";
 import { Dot } from "./components/page";
+import { TitleBar } from "./components/title-bar";
 import { UpdatePrompt } from "./components/update-prompt";
 import { useLiveUpdates } from "./lib/live";
 import {
+	keys,
 	useCommand,
 	useContent,
 	useContentProgressListener,
@@ -27,7 +31,9 @@ import {
 } from "./lib/queries";
 import { call, errorCode, errorMessage, isTauri } from "./lib/tauri";
 import { useTheme } from "./lib/theme";
+import { useCaptionMode, useWindowChromeSync } from "./lib/window-chrome";
 import { AccountPage } from "./pages/account";
+import { ChatPage } from "./pages/chat";
 import { ContentPage } from "./pages/content";
 import { CustomPage } from "./pages/custom";
 import { ServersPage } from "./pages/servers";
@@ -37,6 +43,7 @@ const PAGES = [
 	{ icon: PackageIcon, id: "content", label: "Content" },
 	{ icon: FolderOpenIcon, id: "custom", label: "Custom folder" },
 	{ icon: ServerIcon, id: "servers", label: "Servers" },
+	{ icon: MessagesSquareIcon, id: "chat", label: "Chat" },
 	{ icon: UserIcon, id: "account", label: "Account" },
 	{ icon: SettingsIcon, id: "settings", label: "Settings" },
 ] as const;
@@ -115,6 +122,8 @@ export function App() {
 	const [page, setPage] = useState<PageId>(initialPage);
 	const { resolvedTheme, setTheme } = useTheme();
 	const launch = useCommand("launch_tf2");
+	const caption = useCaptionMode();
+	useWindowChromeSync();
 	useContentProgressListener();
 	useLiveUpdates();
 	useAutoUpdate();
@@ -135,11 +144,27 @@ export function App() {
 	}, []);
 	useEvent("auth://error", onAuthError);
 
+	// Signing in or out changes everything account-bound (chat included).
+	const client = useQueryClient();
+	const onAuthChanged = useCallback(() => {
+		client.invalidateQueries({ queryKey: keys.account });
+		client.resetQueries({ queryKey: keys.notifications });
+		client.resetQueries({ queryKey: keys.sessions });
+		client.resetQueries({ queryKey: ["chat"] });
+	}, [client]);
+	useEvent("auth://changed", onAuthChanged);
+
 	return (
-		<div className="bg-background text-foreground flex h-full flex-col">
+		<div
+			className="bg-sidebar text-foreground flex h-full flex-col"
+			data-caption={caption}
+		>
 			<div className="flex min-h-0 flex-1">
-				<aside className="bg-sidebar flex w-60 shrink-0 flex-col">
-					<div className="flex items-center gap-2.5 px-5 pt-6 pb-5">
+				<aside className="flex w-60 shrink-0 flex-col">
+					<div
+						className="flex items-center gap-2.5 px-5 pt-6 pb-5 [&_*]:pointer-events-none"
+						data-tauri-drag-region
+					>
 						<TitanMark className="h-9" small />
 						<div className="leading-none">
 							<div className="font-display text-[15px] font-extrabold tracking-tight uppercase">
@@ -209,13 +234,22 @@ export function App() {
 						)}
 					</div>
 				</aside>
-				<main className="flex min-w-0 flex-1 flex-col">
-					{page === "content" && <ContentPage />}
-					{page === "custom" && <CustomPage />}
-					{page === "servers" && <ServersPage />}
-					{page === "account" && <AccountPage />}
-					{page === "settings" && <SettingsPage />}
-				</main>
+				<div
+					className={cn(
+						"flex min-w-0 flex-1 flex-col",
+						caption === "native" && "pt-2"
+					)}
+				>
+					{caption === "custom" ? <TitleBar /> : null}
+					<main className="ln-main bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+						{page === "content" && <ContentPage />}
+						{page === "custom" && <CustomPage />}
+						{page === "servers" && <ServersPage />}
+						{page === "chat" && <ChatPage />}
+						{page === "account" && <AccountPage />}
+						{page === "settings" && <SettingsPage />}
+					</main>
+				</div>
 			</div>
 			<UpdatePrompt />
 		</div>

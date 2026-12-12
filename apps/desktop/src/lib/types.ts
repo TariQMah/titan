@@ -1,5 +1,13 @@
 // Mirrors of the Rust command payloads (src-tauri/src/**). camelCase on the
-// wire via `#[serde(rename_all = "camelCase")]`.
+// wire via `#[serde(rename_all = "camelCase")]`. Chat and session payloads
+// are passed through from the site API unchanged, so they use its contracts.
+import type {
+	ChannelList,
+	MessagesResponse,
+	OpenChannelResponse,
+	PostMessageResponse,
+} from "@hype/contracts/chat";
+import type { SessionItem } from "@hype/contracts/core";
 
 export interface AppError {
 	code: string;
@@ -195,7 +203,7 @@ export interface Server {
 
 export interface Account {
 	balances: Record<string, number>;
-	level: unknown;
+	level: number;
 	plus: boolean;
 	unreadNotifications: number;
 	user: {
@@ -210,11 +218,26 @@ export interface Account {
 export interface NotificationItem {
 	category: string;
 	createdAt: string;
+	/** Site path it points to (`/market/123`), null when none. */
+	href: string | null;
 	id: string;
 	message: string;
 	read: boolean;
 	title: string;
 }
+
+/** `GET /api/core/sessions` (`list_sessions`). */
+export interface SessionList {
+	items: SessionItem[];
+	recommendedMax: number;
+}
+
+/**
+ * How the window frame is drawn (`window_chrome`): `tinted` = the Windows 11
+ * caption painted in the app's colours, `custom` = the UI draws the caption
+ * (Windows 10), `native` = the platform's own title bar.
+ */
+export type CaptionMode = "tinted" | "custom" | "native";
 
 export interface AppInfo {
 	arch: string;
@@ -252,6 +275,22 @@ export interface Commands {
 		result: BackupInfo;
 	};
 	cancel_content_operation: { args: { key: string }; result: boolean };
+	chat_channels: { args: undefined; result: ChannelList };
+	chat_messages: {
+		args: {
+			after?: string | null;
+			before?: string | null;
+			channel: string;
+			eventsAfter?: string | null;
+		};
+		result: MessagesResponse;
+	};
+	chat_open: { args: { channel: string }; result: OpenChannelResponse };
+	/** `key`: Idempotency-Key (UUID v4), the same on a retry of one message. */
+	chat_send: {
+		args: { channel: string; key: string; message: string };
+		result: PostMessageResponse;
+	};
 	check_for_update: { args: undefined; result: UpdateStatus };
 	connect_server: { args: { address: string }; result: null };
 	delete_custom_entry: {
@@ -272,11 +311,18 @@ export interface Commands {
 	list_content_packs: { args: undefined; result: ContentOverview };
 	list_custom_entries: { args: undefined; result: CustomOverview };
 	list_servers: { args: undefined; result: Server[] };
+	list_sessions: { args: undefined; result: SessionList };
+	mark_notifications_read: {
+		args: { all?: boolean; ids?: string[] };
+		result: number;
+	};
 	open_custom_folder: {
 		args: { enabled?: boolean; name?: string | null };
 		result: null;
 	};
 	open_logs_dir: { args: undefined; result: null };
+	/** Opens a titan.tf page (`/notifications`) in the system browser. */
+	open_site: { args: { path: string }; result: null };
 	quit_app: { args: undefined; result: null };
 	report_client_error: {
 		args: {
@@ -294,8 +340,15 @@ export interface Commands {
 		args: { path: string };
 		result: { files: number; previous: string | null };
 	};
+	revoke_other_sessions: { args: undefined; result: number };
+	/** `current`: this device's own session was signed out. */
+	revoke_session: { args: { id: string }; result: { current: boolean } };
 	set_custom_entry_enabled: {
 		args: { enabled: boolean; name: string };
+		result: null;
+	};
+	set_window_chrome: {
+		args: { caption: string; dark: boolean; system: boolean };
 		result: null;
 	};
 	sign_out: { args: undefined; result: null };
@@ -309,6 +362,7 @@ export interface Commands {
 	update_status: { args: undefined; result: UpdateStatus };
 	validate_tf2_path: { args: { path: string }; result: Tf2Install };
 	verify_content_pack: { args: { key: string }; result: VerifyReport };
+	window_chrome: { args: undefined; result: CaptionMode };
 }
 
 export type CommandName = keyof Commands;
