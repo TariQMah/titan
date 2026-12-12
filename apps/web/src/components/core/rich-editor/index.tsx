@@ -4,7 +4,7 @@ import { cn } from "@hype/ui/lib/utils";
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 
-import { proseClassName } from "@/components/site/prose";
+import { proseClassName } from "@/components/site/prose-class";
 
 import type { RichEditorHandle, RichEditorProps } from "./types";
 

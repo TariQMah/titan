@@ -1,16 +1,6 @@
 import { cn } from "@hype/ui/lib/utils";
+import { proseClassName } from "./prose-class";
 import { SPOILER_CLASSES, SpoilerHtml } from "./spoiler-html";
-
-/** The shared typography of user content; the rich editor uses it too. */
-export const proseClassName = (size: "sm" | "base" = "sm") =>
-	cn(
-		"prose dark:prose-invert max-w-none break-words",
-		size === "sm" && "prose-sm",
-		"prose-headings:font-semibold prose-headings:tracking-tight",
-		"prose-img:rounded-xl prose-a:text-brand-text prose-a:underline-offset-4",
-		"prose-pre:border prose-pre:bg-muted prose-pre:text-foreground",
-		"prose-code:before:content-none prose-code:after:content-none"
-	);
 
 /**
  * Renders server-sanitized HTML (API `renderMarkdown` / package formatters)

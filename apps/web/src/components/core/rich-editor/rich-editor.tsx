@@ -44,7 +44,7 @@ import {
 import type { KeyboardEvent } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { proseClassName } from "@/components/site/prose";
+import { proseClassName } from "@/components/site/prose-class";
 
 import {
 	ImageElement,
