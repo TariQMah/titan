@@ -48,11 +48,9 @@ export function mockListen<E extends keyof Events>(
  * - `account-offline`: a session exists but the API is unreachable;
  * - `servers-error`: the server list fails to load;
  * - `no-packs`, `no-servers`: the API answers with an empty pack / server list;
- * - `notifications-error`: the notifications fail to load (e.g. the
- *   response does not deserialize);
- * - `chat-error`: the chat channels fail to load;
- * - `chat-send-fails`: the first chat message is not sent (Retry works);
- * - `chat-offline`: a channel opens, then polling it fails (Reconnecting);
+ * - `notifications-error`: the notifications fail to load (bad response);
+ * - `chat-error`, `chat-send-fails`, `chat-offline`: the channels fail to
+ *   load; the first message is not sent (Retry works); polling fails;
  * - `caption-custom`: the UI draws the window caption (Windows 10);
  * - `no-auto-update`: auto-update content is off;
  * - `update-downloading`, `update-ready`: see mock-updates.ts.

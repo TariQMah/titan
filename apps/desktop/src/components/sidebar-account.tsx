@@ -57,11 +57,10 @@ export function SidebarAccount({
 	const avatar = shownImage(me.user.image);
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger
-				aria-label={`Account menu for ${me.user.name}`}
-				className="hover:bg-sidebar-accent/60 data-popup-open:bg-sidebar-accent flex h-11 w-full items-center gap-2.5 rounded-full px-1.5 text-left transition-colors"
-			>
-				<Avatar className="size-8">
+			<DropdownMenuTrigger className="hover:bg-sidebar-accent/60 data-popup-open:bg-sidebar-accent flex h-11 w-full items-center gap-2.5 rounded-full px-1.5 text-left transition-colors">
+				{/* The name is the visible label (axe label-content-name-mismatch);
+				    the initial in the avatar would only repeat it. */}
+				<Avatar aria-hidden className="size-8">
 					{avatar ? (
 						<AvatarImage alt="" referrerPolicy="no-referrer" src={avatar} />
 					) : null}
@@ -70,6 +69,7 @@ export function SidebarAccount({
 					</AvatarFallback>
 				</Avatar>
 				<span className="min-w-0 flex-1 truncate text-sm font-medium">
+					<span className="sr-only">Account menu for </span>
 					{me.user.name}
 				</span>
 				<ChevronsUpDownIcon className="text-muted-foreground mr-1.5 size-4" />

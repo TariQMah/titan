@@ -126,9 +126,7 @@ test.describe("chat", () => {
 		await expect(nav).toBeVisible();
 		expect((await nav.boundingBox())?.width).toBe(72);
 		await page.setViewportSize({ height: 760, width: 1180 });
-		await expect
-			.poll(async () => (await nav.boundingBox())?.width)
-			.toBe(280);
+		await expect.poll(async () => (await nav.boundingBox())?.width).toBe(280);
 	});
 
 	test("channels that fail to load show an error with a retry", async ({
@@ -229,6 +227,7 @@ test.describe("window caption", () => {
 		await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
 		const close = page.getByRole("button", { name: "Close" });
 		await close.hover();
-		await expect(close).toHaveCSS("background-color", "rgb(196, 43, 28)");
+		// Windows 10's close red, #E81123 (design spec).
+		await expect(close).toHaveCSS("background-color", "rgb(232, 17, 35)");
 	});
 });

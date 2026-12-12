@@ -45,8 +45,9 @@
  */
 html,
 body {
-	background: var(--sidebar);
+	/* biome-ignore lint/suspicious/useBaseline: WebView2 and WebKitGTK both have it; it only undoes the site's stable gutter */
 	scrollbar-gutter: auto;
+	background: var(--sidebar);
 }
 
 html,

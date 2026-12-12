@@ -27,8 +27,9 @@ import { useChatFeed } from "../lib/use-chat-feed";
 const CHANNELS_POLL_MS = 15_000;
 
 /** "3m", "2h", "now": the time beside a channel's newest message. */
+const AGO_SUFFIX = / ago$/u;
 const shortAgo = (iso: string) =>
-	timeAgo(iso).replace(/ ago$/u, "").replace("just now", "now");
+	timeAgo(iso).replace(AGO_SUFFIX, "").replace("just now", "now");
 
 function Conversation({ channel }: { channel: ChatChannel }) {
 	const feed = useChatFeed(channel.id);
@@ -91,7 +92,7 @@ function Conversation({ channel }: { channel: ChatChannel }) {
 			<div
 				aria-label={`${channel.name} messages`}
 				// The list fades out under the header instead of being cut.
-				className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-2 [mask-image:linear-gradient(to_bottom,transparent,#000_16px)]"
+				className="min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,#000_16px)] px-4 pt-4 pb-2"
 				onScroll={(event) => {
 					const el = event.currentTarget;
 					atBottom.current =
@@ -233,7 +234,7 @@ function ChannelList({
 					type="button"
 				>
 					<ChannelAvatar channel={c} />
-					<span className="max-[999px]:sr-only min-w-0 flex-1">
+					<span className="min-w-0 flex-1 max-[999px]:sr-only">
 						<span className="flex items-baseline justify-between gap-2">
 							<span className="truncate text-[15px] font-semibold">
 								{c.name}
