@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { ActivityFeed } from "@/components/social/feed";
 import { Timeline } from "@/components/social/timeline";
 import { getMe } from "@/lib/session";
 
@@ -18,5 +19,5 @@ export default async function ActivityPage() {
 	if (await getMe()) {
 		redirect("/");
 	}
-	return <Timeline variant="activity" />;
+	return <Timeline Feed={ActivityFeed} variant="activity" />;
 }

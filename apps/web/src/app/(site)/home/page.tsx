@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ActivityFeed } from "@/components/social/feed";
 import { Timeline } from "@/components/social/timeline";
 
 export const metadata: Metadata = {
@@ -14,5 +15,5 @@ export const metadata: Metadata = {
  * it too. `/activity` redirects here.
  */
 export default function HomePage() {
-	return <Timeline variant="home" />;
+	return <Timeline Feed={ActivityFeed} variant="home" />;
 }

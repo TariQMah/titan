@@ -1,7 +1,7 @@
 import { ArrowRightIcon, RssIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { BirthdayBand } from "@/components/birthday/birthday-band";
 import { OpenSection } from "@/components/core/open-section";
@@ -12,7 +12,7 @@ import { apiGet, apiGetOrNull } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { getMe } from "@/lib/session";
 
-import { ActivityFeed } from "./feed";
+import type { ActivityFeed } from "./feed";
 import { HomeRail, LiveDot, liveTotals } from "./home-rail";
 import type { FeedPage, HomePanel } from "./types";
 
@@ -46,8 +46,16 @@ function Title({
  * community numbers in the right column (from `xl`). `/` (signed in) and
  * `/activity` share it, both titled Home. Signed-out visitors of `/` get the
  * landing page instead (components/landing); `/activity` is their way to the feed.
+ * `Feed` is ActivityFeed, or ActivityFeedChunk (./feed-chunk) on `/`, where
+ * signed-out visitors get the landing and should not download the feed.
  */
-export async function Timeline({ variant }: { variant: "home" | "activity" }) {
+export async function Timeline({
+	Feed,
+	variant,
+}: {
+	Feed: ComponentType<ComponentProps<typeof ActivityFeed>>;
+	variant: "home" | "activity";
+}) {
 	const [me, home, initial, panel, servers] = await Promise.all([
 		getMe(),
 		apiGetOrNull<HomeResponse>("/api/core/home"),
@@ -147,7 +155,7 @@ export async function Timeline({ variant }: { variant: "home" | "activity" }) {
 						/>
 					</Link>
 				</OpenSection>
-				<ActivityFeed initial={initial ?? undefined} showComposer showScope />
+				<Feed initial={initial ?? undefined} showComposer showScope />
 			</div>
 			<aside className="hidden w-[380px] shrink-0 xl:block" data-side-panel="">
 				<div className="sticky top-(--page-top) max-h-[calc(100svh-var(--page-top))] [scrollbar-gutter:stable] overflow-y-auto overscroll-contain pr-1.5 pl-5">
