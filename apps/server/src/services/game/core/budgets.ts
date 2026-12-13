@@ -3,7 +3,9 @@
 // of 0 forbids the flow entirely (everywhere: `budgetMeter`, `assertBudget`
 // and the `newUsers` check). Before a value-moving event the usage is read; a
 // breached value budget suspends the token (every later request gets 403
-// SUSPENDED) until an admin unsuspends it. `newUsers` is not a value flow: a
+// SUSPENDED) until an admin unsuspends it, except for one event that is
+// larger than the whole hourly limit by itself (`isOversize`): that one is
+// only rejected and alerted. `newUsers` is not a value flow: a
 // breach rejects the event and raises a `budgetExceeded` alert (once per
 // hour) without suspending. The flow of an applied event is added after
 // commit (best effort `$inc`), and crossing `BUDGET_WARN_FRACTION` of a limit
@@ -138,12 +140,24 @@ export async function unsuspendServer(serverId: string): Promise<boolean> {
 	return res.matchedCount === 1;
 }
 
-/** Thrown by `ctx.budget` when a grant would breach an hourly budget. */
+/**
+ * Thrown by `ctx.budget` when a grant would breach an hourly budget.
+ * `drain` = false marks one event that is larger than the whole limit on its
+ * own (a priced item above the hourly cap): it is rejected and alerted, but
+ * it does not suspend the token, so one click can not freeze a server.
+ */
 export class BudgetExceeded extends GameRejection {
 	readonly field: BudgetField;
-	constructor(field: BudgetField) {
-		super("BUDGET_EXCEEDED", `Hourly ${field} budget exceeded`);
+	readonly drain: boolean;
+	constructor(field: BudgetField, drain = true) {
+		super(
+			"BUDGET_EXCEEDED",
+			drain
+				? `Hourly ${field} budget exceeded`
+				: `This event alone is larger than the hourly ${field} budget`
+		);
 		this.field = field;
+		this.drain = drain;
 	}
 }
 
@@ -196,6 +210,17 @@ export async function assertBudget(
 }
 
 /**
+ * One event whose own flow is above the hourly limit: no usage could make it
+ * fit, so it is a price or size problem, not a drain. A limit of 0 forbids
+ * the flow, and any use of it stays a drain.
+ */
+export const isOversize = (
+	server: GameServerCtx,
+	field: BudgetField,
+	eventFlow: number
+) => server.budgets[field] > 0 && eventFlow > server.budgets[field];
+
+/**
  * Budget accounting for one event attempt: `add` throws `BudgetExceeded`
  * when usage + this event's flow would exceed a limit (a limit of 0 forbids
  * the flow entirely).
@@ -209,7 +234,7 @@ export function budgetMeter(server: GameServerCtx, usage: BudgetUsage) {
 			}
 			const next = (flow[field] ?? 0) + amount;
 			if (wouldBreach(server, usage, field, next)) {
-				throw new BudgetExceeded(field);
+				throw new BudgetExceeded(field, !isOversize(server, field, next));
 			}
 			flow[field] = next;
 		},

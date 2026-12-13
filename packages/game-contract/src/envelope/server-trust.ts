@@ -110,7 +110,9 @@ export const DEFAULT_BUDGETS: Readonly<Record<Trust, ServerBudgets>> = {
 	official: {
 		battlepassXpOut: 500_000,
 		creditsOutCents: 2_000_000,
-		creditsSpentCents: 5_000_000,
+		// Above the dearest store item (100,000,000 cents, 13 Dec 2026), so one
+		// in-game purchase always fits an unused hour.
+		creditsSpentCents: 250_000_000,
 		gemsOut: 20_000,
 		itemsDestroyed: 5000,
 		itemsOut: 2000,
