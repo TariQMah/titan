@@ -12,6 +12,8 @@
 #define CONTRACT_CHARGE_SCALE 0.1
 
 #define CONTRACT_OFFERS_CACHE 30
+/** Served locally while this young (titan-api freshSeconds): no round trip. */
+#define CONTRACT_OFFERS_FRESH 15
 
 #define SND_CYOA_OPEN "ui/cyoa_map_open.wav"
 #define SND_CYOA_CLOSE "ui/cyoa_map_close.wav"

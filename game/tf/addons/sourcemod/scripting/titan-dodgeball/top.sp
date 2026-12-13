@@ -80,7 +80,7 @@ void Top_Request(int client)
 	query.SetString("metric", g_sMetrics[g_iTopMetric[client]]);
 	IntToString(g_iTopPage[client], value, sizeof(value));
 	query.SetString("page", value);
-	TitanAPI_Get("/dodgeball/leaderboard", query, Top_OnPage, GetClientUserId(client), 60);
+	TitanAPI_Get("/dodgeball/leaderboard", query, Top_OnPage, GetClientUserId(client), 60, 0, 60);
 	delete query;
 }
 

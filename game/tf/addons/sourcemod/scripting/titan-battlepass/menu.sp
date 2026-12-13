@@ -65,7 +65,7 @@ public int Menu_BattlePassHandler(Menu menu, MenuAction action, int client, int 
 		}
 		else if (StrEqual(info, "track"))
 		{
-			TitanAPI_Get("/battlepass/current", null, Menu_OnTrack, GetClientUserId(client), BATTLEPASS_TRACK_CACHE);
+			TitanAPI_Get("/battlepass/current", null, Menu_OnTrack, GetClientUserId(client), BATTLEPASS_TRACK_CACHE, 0, BATTLEPASS_TRACK_CACHE);
 		}
 	}
 	else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)

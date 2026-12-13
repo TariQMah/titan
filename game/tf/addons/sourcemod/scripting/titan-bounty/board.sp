@@ -43,7 +43,7 @@ static void Board_Load(int client)
 	query.SetString("page", value);
 	IntToString(BOARD_PAGE_SIZE, value, sizeof(value));
 	query.SetString("limit", value);
-	TitanAPI_Get("/bounties/top", query, Board_OnLoaded, GetClientUserId(client), 15);
+	TitanAPI_Get("/bounties/top", query, Board_OnLoaded, GetClientUserId(client), 15, 0, 10);
 	delete query;
 }
 

@@ -193,9 +193,9 @@ public Action Command_Arcade(int args)
 	char plain[128];
 	int visible = TitanArcade_PlainRefusal(plain, sizeof(plain));
 	PrintToServer("[TITAN ARCADE] refusal line: [Titan] %s", plain);
-	TitanTest_Check(StrEqual(plain, "Confirm you're 18+ at titan.tf to play."), "refusal text is \"%s\"", plain);
+	TitanTest_Check(StrEqual(plain, "Confirm you're 18+ at titan.tf/arcade, then try again."), "refusal text is \"%s\"", plain);
 	TitanTest_Check(visible <= 56, "refusal is %d visible characters after the [Titan] tag (at most 56)", visible);
-	TitanTest_Check(StrContains(plain, "titan.tf") != -1, "refusal points to titan.tf");
+	TitanTest_Check(StrContains(plain, "titan.tf/arcade") != -1, "refusal points to the confirm page titan.tf/arcade");
 	TitanTest_End();
 	return Plugin_Handled;
 }

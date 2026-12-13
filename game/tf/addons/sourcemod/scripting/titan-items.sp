@@ -38,6 +38,7 @@
 #include "titan-items/messages.sp"
 #include "titan-items/actions.sp"
 #include "titan-items/backpack.sp"
+#include "titan-items/invcache.sp"
 #include "titan-items/inspect.sp"
 #include "titan-items/sell.sp"
 #include "titan-items/loadout.sp"
@@ -132,12 +133,18 @@ public void OnClientPutInServer(int client)
 public void OnClientDisconnect(int client)
 {
 	Trade_OnClientDisconnect(client);
+	InvCache_Reset(client);
 }
 
 public void TitanAPI_OnPlayerLoaded(int client, bool fromCache)
 {
 	Slots_Load(client);
 	Loadout_OnPlayerLoaded(client);
+	InvCache_Drop(client, false);
+	if (Items_IsHuman(client) && !fromCache && TitanAPI_IsOnline())
+	{
+		InvCache_Fetch(client, View_All, "", 1, 0); // prefetch: the first !inv is instant
+	}
 }
 
 public void TitanAPI_OnPlayerSectionUpdated(int client, const char[] section)
@@ -149,5 +156,9 @@ public void TitanAPI_OnPlayerSectionUpdated(int client, const char[] section)
 	if (StrEqual(section, "loadout"))
 	{
 		Loadout_OnSectionUpdated(client);
+	}
+	if (StrEqual(section, "inventory") || StrEqual(section, "loadout"))
+	{
+		InvCache_Drop(client);
 	}
 }

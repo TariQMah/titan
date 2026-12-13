@@ -97,8 +97,12 @@ native int  TitanAPI_GetPendingCounter(int client, const char[] key);        // 
 native void TitanAPI_FlushCounters(int client = 0, bool urgent = false);     // 0 = everyone
 // ---- generic reads (GET relative to base_url, auth added; optional SQLite cache) ----
 // query values are percent-encoded by titan-api (HTTPRequest.AppendQueryParam); never build "?a=b" yourself.
+// The callback never runs inside the call: offline/cached answers arrive on the next frame.
+// freshSeconds > 0: a cached 200 younger than that is served locally (next frame, no
+// round trip); use it for server-wide reads (help, news, leaderboards), not per-player state.
 native void TitanAPI_Get(const char[] path, StringMap query, TitanHttpCallback callback, any data = 0,
-                         int cacheSeconds = 0, int waitSeconds = 0);           // waitSeconds > 0: long-poll, timeout = wait + 10 s
+                         int cacheSeconds = 0, int waitSeconds = 0,            // waitSeconds > 0: long-poll, timeout = wait + 10 s
+                         int freshSeconds = 0);
 // ---- remote text ----------------------------------------------------------------
 // Strips {color} tags and control bytes from text that came from the website (chat, news,
 // welcome, sponsor). Print it only as an argument ("%s"), never as a format string.
