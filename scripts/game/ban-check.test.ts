@@ -23,8 +23,9 @@ const read = (rel: string) =>
 const SKIP_BRANCH_RE =
 	/if \(!known && joining\)\n\t\{\n\t\tchar reason\[64\];\n\t\tBans_SkipReason\(error, reason, sizeof\(reason\)\);\n\t\tBans_Skip\(client, reason\);/u;
 const STATE_CASE_RE =
-	/case (TitanApi_\w+): strcopy\(reason, maxlen, "([^"]+)"\);/gu;
-const DEFAULT_CASE_RE = /default: strcopy\(reason, maxlen, "([^"]+)"\);/u;
+	/case (?<state>TitanApi_\w+): strcopy\(reason, maxlen, "(?<text>[^"]+)"\);/gu;
+const DEFAULT_CASE_RE =
+	/default: strcopy\(reason, maxlen, "(?<text>[^"]+)"\);/u;
 const STUB_REASON_RE =
 	/if \(error\[0\] != '\\0'\)\n\t\{\n\t\tstrcopy\(reason, maxlen, error\);\n\t\treturn;/u;
 const DEV_KICK_RE =
@@ -45,7 +46,10 @@ describe("titan-admin ban check", () => {
 	const skip = fn(bans, "static void Bans_Skip(int client");
 	const reasonOf = fn(bans, "static void Bans_SkipReason(");
 	const byState = new Map(
-		[...reasonOf.matchAll(STATE_CASE_RE)].map((m) => [m[1], m[2]])
+		[...reasonOf.matchAll(STATE_CASE_RE)].map((m) => [
+			m.groups?.state,
+			m.groups?.text,
+		])
 	);
 
 	test("only a confirmed ban and the dev refusal kick", () => {
@@ -92,7 +96,9 @@ describe("titan-admin ban check", () => {
 	});
 
 	test("section missing or an error stub (NOT_PRESENT): the player joins with that reason", () => {
-		expect(reasonOf.match(DEFAULT_CASE_RE)?.[1]).toBe("section missing");
+		expect(reasonOf.match(DEFAULT_CASE_RE)?.groups?.text).toBe(
+			"section missing"
+		);
 		// A stub's own error (NOT_PRESENT, UNAVAILABLE) is the reason as is.
 		expect(reasonOf).toMatch(STUB_REASON_RE);
 		expect(byState.get("TitanApi_Starting")).toBeDefined();
