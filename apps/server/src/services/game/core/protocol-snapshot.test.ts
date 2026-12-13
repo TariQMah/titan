@@ -8,6 +8,7 @@ import {
 	GamePlayerRevModel,
 	GamePresenceModel,
 	mongoose,
+	PLUS_LIFETIME,
 	ProfileModel,
 	SessionModel,
 	UserModel,
@@ -174,6 +175,25 @@ describe("snapshot, revs and hot values", () => {
 		const p = await ProfileModel.findOne({ steamId: A }).lean();
 		expect(p?.gameSettings?.volume).toBe(10);
 		expect(p?.gameSettings?.snow).toBe(false);
+	});
+
+	test("lifetime Titan+ is expiresAt null in the profile section, which keeps its ETag", async () => {
+		const sim = await createSimServer(app);
+		sim.connect(A);
+		await sim.flush();
+		// The lifetime sentinel (year 9999) is past the contract's UnixSeconds.
+		await ProfileModel.updateOne(
+			{ steamId: A },
+			{ $set: { plusUntil: PLUS_LIFETIME } }
+		);
+		const snap = await sim.snapshot(A);
+		expect(snap.status).toBe(200);
+		expect(snap.etag).toBeString();
+		const sections = (snap.body?.sections ?? {}) as Sections;
+		expect(sections.profile?.plus).toEqual({ active: true, expiresAt: null });
+		expect((await sim.snapshot(A, { etag: snap.etag as string })).status).toBe(
+			304
+		);
 	});
 
 	test("bootstrap answers with the server identity, the event catalogue and an ETag", async () => {
