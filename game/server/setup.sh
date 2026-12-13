@@ -12,7 +12,8 @@
 #   3. Metamod, SourceMod, REST in Pawn from game/vendor/lock.json (sha256 checked)
 #   4. compiles titan-mapfetch and the titan plugins of TITAN_PLUGINS with the pinned compiler
 #      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server;
-#      TITAN_GAMEMODES=1 adds titan-mapconfigs and the old Hub's per-map game mode configs)
+#      TITAN_GAMEMODES=1 adds titan-mapconfigs and the old Hub's per-map game mode configs;
+#      TITAN_HUB_PLUGINS loads the old Hub's always-on plugins from plugins/disabled/hub)
 #   5. server.cfg, mapcycle, rcon secret, SourceMod admins (from a list kept only on the VM)
 #   6. the map helper (maps on demand from FastDL, disk cap) and the rotation's maps
 #   7. systemd: titan-tf2 (the game), titan-mapfetch (the helper), hourly TF2 update check, log cleanup
@@ -141,6 +142,10 @@ TITAN_MODE=
 # on every map; those load the archived game mode plugins from plugins/disabled/<mode>/ (installed
 # from the server archive, not from this repo). The configs also set hostname and cvars per mode.
 TITAN_GAMEMODES=0
+# The old Hub's always-on plugins (fov, map vote, killstreaks...): names from plugins/disabled/hub/
+# (server archive, not this repo), loaded with their configs from game/custom/hub/cfg. umc-core
+# (Ultimate Mapchooser, game mode nominate) replaces mapchooser, nominations and rockthevote.
+TITAN_HUB_PLUGINS=
 EOF
 }
 if [[ ! -f $ENV ]]; then
@@ -158,6 +163,8 @@ TITAN_MODE=${TITAN_MODE:-}
 [[ -z $TITAN_MODE || $TITAN_MODE == x1000 ]] || { say "bad TITAN_MODE in $ENV (empty or x1000)"; exit 2; }
 TITAN_GAMEMODES=${TITAN_GAMEMODES:-0}
 [[ $TITAN_GAMEMODES == [01] ]] || { say "bad TITAN_GAMEMODES in $ENV (0 or 1)"; exit 2; }
+TITAN_HUB_PLUGINS=${TITAN_HUB_PLUGINS:-}
+[[ $TITAN_HUB_PLUGINS =~ ^[A-Za-z0-9_.\ -]*$ ]] || { say "bad TITAN_HUB_PLUGINS in $ENV"; exit 2; }
 
 # ------------------------------------------------------------------ 1. packages, user, TF2
 export DEBIAN_FRONTEND=noninteractive
@@ -264,6 +271,12 @@ if [[ $TITAN_MODE == x1000 ]]; then
 	tf2_install "$X_GD" "$SM/gamedata/"
 	tf2_install "$G/tf/addons/sourcemod/configs/x1000.default.txt" "$SM/configs/"
 fi
+for p in $TITAN_HUB_PLUGINS; do
+	s=$SM/plugins/disabled/hub/$p.smx
+	[[ -f $s ]] && { as_tf2 cp -p "$s" "$SM/plugins/"; want+="$p.smx "; } || say "hub plugin $p not in plugins/disabled/hub: skipped"
+done
+# umc-core and the stock map vote both own sm_nominate and rtv: UMC wins
+if [[ $want == *" umc-core.smx "* ]]; then for p in mapchooser nominations rockthevote; do want=${want/ $p.smx / }; done; fi
 for f in "$SM"/plugins/*.smx; do
 	[[ $want == *" $(basename "$f") "* ]] || { as_tf2 mv -f "$f" "$SM/plugins/disabled/"; say "disabled $(basename "$f")"; }
 done
@@ -279,6 +292,11 @@ if [[ $TITAN_GAMEMODES == 1 ]]; then
 	as_tf2 cp -r "$G/custom/hub/map-cfg" "$TF/cfg/sourcemod/map-cfg.new"
 	as_tf2 rm -rf "$TF/cfg/sourcemod/map-cfg"
 	as_tf2 mv -T "$TF/cfg/sourcemod/map-cfg.new" "$TF/cfg/sourcemod/map-cfg"
+fi
+# TITAN_HUB_PLUGINS: their configs, and UMC's map cycle (tf/umc_mapcycle.txt, maps grouped by mode)
+if [[ -n $TITAN_HUB_PLUGINS ]]; then
+	tf2_install "$G"/custom/hub/cfg/*.cfg "$TF/cfg/sourcemod/"
+	tf2_install "$G/custom/hub/umc_mapcycle.txt" "$TF/"
 fi
 
 # ------------------------------------------------------------------ 5. config, secrets, admins
