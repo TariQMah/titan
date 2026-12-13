@@ -62,6 +62,7 @@ run `setup.sh` again.
 | `TITAN_LOCK` | `1` | load `titan-lock` (below); `0` only on a production server that wants sprays and map server commands |
 | `TITAN_MODE` | empty | `x1000`: the TF2x1000 game mode (weapon stats x1000, `plugins/tf2x1000.sp`, stats from `configs/x1000.default.txt`) with tf2attributes 1.7.5.1 (release build, sha256 pinned in `setup.sh`). tf2attributes has no 64-bit build, so this mode runs the 32-bit server (`srcds_run`) |
 | `TITAN_GAMEMODES` | `0` | `1`: the old Hub's game modes, see [Game modes](#game-modes-old-hub) |
+| `TITAN_HUB_PLUGINS` | empty | the old Hub's always-on plugins to load, by name from `plugins/disabled/hub/`, see [Hub plugins](#hub-plugins) |
 
 ### Lock-down
 
@@ -133,6 +134,35 @@ The old titan Hub ran every game mode on one server: on each map, a loader ran t
 
 The configs set `hostname` and cvars per mode, as the Hub did; `server.cfg` runs again on every map,
 so the server's own name comes back on maps without a mode config.
+
+## Hub plugins
+
+The old Hub also loaded a set of plugins on every map (field of view, killstreaks, pets, the game
+mode map vote...). Their builds sit in `plugins/disabled/hub/` (server archive, like the game modes).
+`TITAN_HUB_PLUGINS` names the ones to load; setup.sh copies them into `plugins/`, installs
+`game/custom/hub/cfg/*.cfg` into `cfg/sourcemod/` and the Hub's map cycle as `tf/umc_mapcycle.txt`.
+
+With `umc-core` in the list, Ultimate Mapchooser replaces the stock map vote: `mapchooser`,
+`nominations` and `rockthevote` go to `plugins/disabled/`. `!nominate` and `!rtv` then offer maps by
+game mode, but UMC lists only maps that are on disk: fetch a few per mode once
+(`mapfetch.py ensure <map>`), or players get a short list.
+
+The set on the public x1000 server:
+
+```
+unrestricted_fov umc-core umc-nominate umc-rockthevote umc-endvote umc-endvote-warnings
+umc-echonextmap umc-mapcommands umc-timelimits umc-votecommand umc-adminmenu killstreak sheens
+footprints pets_tf2 gravestones engipads EdictLimiter extendmap votemute voicepitch spec
+list_disconnections adminsmite tf2spafixer tf_botclassfix GiveBotsMoreCosmetics workshopbrowserstrip
+setspawn SetSpell GiveItem
+```
+
+Left out on purpose: `updater` and `auto_steam_update` (download and run code), `sbpp_*` (titan-admin
+owns bans), `discord*` and `calladmin` (webhook secrets; titan has `!report`), plugins that titan
+plugins replace (`serverhop`, `chat-processor`, `default_prefix`, `idlesystem`, `saysounds`, `stuck`,
+`trails-chroma`, `trailgun`, `resize`, `tf_tauntem`, `destroybuildings`), plugins that a game mode
+config loads itself (`rtd`, `tf_econ_data`, `GiveBotsMoreWeapons`), and ones that need what this
+server lacks (`tf2items_giveweapon`, `TF2_DrivableVehicles`, `mostactive`, `weddings`, `core`, `base`).
 
 ## Rolling back
 
