@@ -61,6 +61,7 @@ run `setup.sh` again.
 | `TITAN_API_URL` | unset | Game API base URL, used with `secrets/api-token` |
 | `TITAN_LOCK` | `1` | load `titan-lock` (below); `0` only on a production server that wants sprays and map server commands |
 | `TITAN_MODE` | empty | `x1000`: the TF2x1000 game mode (weapon stats x1000, `plugins/tf2x1000.sp`, stats from `configs/x1000.default.txt`) with tf2attributes 1.7.5.1 (release build, sha256 pinned in `setup.sh`). tf2attributes has no 64-bit build, so this mode runs the 32-bit server (`srcds_run`) |
+| `TITAN_GAMEMODES` | `0` | `1`: the old Hub's game modes, see [Game modes](#game-modes-old-hub) |
 
 ### Lock-down
 
@@ -115,6 +116,23 @@ journalctl -u titan-mapfetch                                   # what it fetched
 ```
 
 The FastDL's firewall lets the game's own user agent through, which the helper uses.
+
+## Game modes (old Hub)
+
+The old titan Hub ran every game mode on one server: on each map, a loader ran the configs in
+`cfg/sourcemod/map-cfg/` whose file name starts the map name (`dodgeball/tfdb_.cfg` for `tfdb_*`,
+`classwars/arena_.cfg` for `arena_*`, and so on), and those configs loaded that mode's plugins from
+`plugins/disabled/<mode>/`. `TITAN_GAMEMODES=1` brings that back:
+
+- `plugins/titan-mapconfigs.sp` is the loader (myst's Map Configs, self-contained). On every map it
+  runs `map-cfg/unload_gamemodes.cfg` first, then every matching config in path order.
+- `game/custom/hub/map-cfg` is installed as `cfg/sourcemod/map-cfg`, replaced as a whole on each run.
+- The plugins themselves are third-party builds from the server archive and are not in this repo.
+  They are installed once into `plugins/disabled/` (setup.sh never moves anything inside it), with
+  their extensions, gamedata, translations and plugin configs added only where missing.
+
+The configs set `hostname` and cvars per mode, as the Hub did; `server.cfg` runs again on every map,
+so the server's own name comes back on maps without a mode config.
 
 ## Rolling back
 
