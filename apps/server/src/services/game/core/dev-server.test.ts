@@ -55,9 +55,8 @@ describe("dev server snapshots", () => {
 
 		// On the dev list but no session here (yet): the usual NOT_PRESENT.
 		const allowed = await dev.snapshot(B);
-		expect((allowed.body?.sections as Sections).bans).toEqual({
-			error: "NOT_PRESENT",
-		});
+		const allowedSections = (allowed.body?.sections ?? {}) as Sections;
+		expect(allowedSections.bans).toEqual({ error: "NOT_PRESENT" });
 	});
 
 	test("a never-seen player outside the dev list gets the restricted stubs instead of a 404", async () => {
@@ -93,7 +92,7 @@ describe("devServerPublic alert", () => {
 		const dev = await createSimServer(app, { devSteamIds: [B], trust: "dev" });
 		dev.connect(B);
 		await dev.flush();
-		const open = { kind: "devServerPublic", resolvedAt: null };
+		const open = { kind: "devServerPublic" as const, resolvedAt: null };
 		expect(await GameAlertModel.countDocuments(open)).toBe(0);
 
 		const refusedA = dev.connect(A);
