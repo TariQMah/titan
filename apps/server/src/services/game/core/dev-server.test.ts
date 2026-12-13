@@ -1,14 +1,17 @@
 // Dev-trust servers (ARCHITECTURE.md §9.2): players outside the dev list get
 // DEV_SERVER_RESTRICTED section stubs (not NOT_PRESENT, which the plugin
-// treats as "no answer yet").
+// treats as "no answer yet"), and refused session.starts open a
+// `devServerPublic` alert for staff.
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
+import { GameAlertModel } from "@hype/db";
 import { DEV_RESTRICTED_ERROR, SNAPSHOT_SECTIONS } from "@hype/game-contract";
 
 import type { App } from "../../../app";
 import { registerTestEvents } from "../testing/fixtures";
 import { clearGameDb, setupGameTests } from "../testing/setup";
 import { createSimServer } from "../testing/sim";
+import { resolveDevServerAlert } from "./dev-guard";
 import type { Sections } from "./protocol.fixtures";
 import { A, B, C } from "./protocol.fixtures";
 
@@ -82,5 +85,48 @@ describe("dev server snapshots", () => {
 			trust: "dev",
 		});
 		expect((await allowedDev.snapshot(NEVER_SEEN)).status).toBe(404);
+	});
+});
+
+describe("devServerPublic alert", () => {
+	test("refused session.starts open one alert per dev server and count up; leaving dev resolves it", async () => {
+		const dev = await createSimServer(app, { devSteamIds: [B], trust: "dev" });
+		dev.connect(B);
+		await dev.flush();
+		const open = { kind: "devServerPublic", resolvedAt: null };
+		expect(await GameAlertModel.countDocuments(open)).toBe(0);
+
+		const refusedA = dev.connect(A);
+		dev.connect(C);
+		const first = await dev.flush();
+		expect(first.results.get(refusedA)?.code).toBe("DEV_STEAMID_NOT_ALLOWED");
+		const alert = await GameAlertModel.findOne({
+			...open,
+			serverId: dev.serverId,
+		}).lean<{ data?: { refusedStarts?: number }; message?: string }>();
+		expect(alert?.data?.refusedStarts).toBe(2);
+		expect(alert?.message).toContain("dev list");
+
+		// A again (a new session.start of a refused player).
+		dev.connect(A);
+		await dev.flush();
+		expect(await GameAlertModel.countDocuments(open)).toBe(1);
+		const bumped = await GameAlertModel.findOne(open).lean<{
+			data?: { refusedStarts?: number };
+		}>();
+		expect(bumped?.data?.refusedStarts).toBe(3);
+
+		await resolveDevServerAlert(dev.serverId, new Date());
+		expect(await GameAlertModel.countDocuments(open)).toBe(0);
+	});
+
+	test("servers that are not dev never get the alert", async () => {
+		const official = await createSimServer(app);
+		official.connect(A);
+		await official.flush();
+		const alerts = await GameAlertModel.countDocuments({
+			kind: "devServerPublic",
+		});
+		expect(alerts).toBe(0);
 	});
 });

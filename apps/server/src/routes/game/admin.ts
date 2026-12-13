@@ -17,6 +17,7 @@ import { idempotent } from "../../lib/idempotency";
 import { logStaffAction } from "../../services/admin/logs";
 import { listEvents, serverSync } from "../../services/game/core/audit";
 import { unsuspendServer } from "../../services/game/core/budgets";
+import { resolveDevServerAlert } from "../../services/game/core/dev-guard";
 import { rebindInstall } from "../../services/game/core/install";
 import { actorOf } from "../admin/shared";
 
@@ -128,6 +129,9 @@ export const adminGameRoutes = new Hono<AppEnv>()
 				actorOf(c),
 				`changed game API trust of ${await serverLabel(id)}: ${change}${body.reason ? ` (${body.reason})` : ""}`
 			);
+			if (body.trust && body.trust !== "dev") {
+				await resolveDevServerAlert(id, new Date());
+			}
 			return c.json({ ok: true });
 		}
 	)

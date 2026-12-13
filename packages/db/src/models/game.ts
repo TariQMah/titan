@@ -416,6 +416,7 @@ export const GAME_ALERT_KINDS = [
 	"budgetExceeded",
 	"internalError",
 	"outboxDrops",
+	"devServerPublic",
 ] as const;
 
 const gameAlertSchema = new Schema(

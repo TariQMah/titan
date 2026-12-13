@@ -1203,7 +1203,11 @@ is on that server. The server therefore bounds what each token can do.
   A type outside the server's capabilities is `rejected FORBIDDEN_TYPE`; an endpoint outside
   them returns 403.
 - **`dev` servers** additionally accept only SteamIDs listed in `GameServer.devSteamIds`, so a
-  dev box cannot touch real players' economies.
+  dev box cannot touch real players' economies. Every refused `session.start`
+  (`DEV_STEAMID_NOT_ALLOWED`) counts into an open `devServerPublic` alert of that server
+  (`data.refusedStarts`, shown with the other alerts on the staff game API page): a dev
+  server that real players join is most likely public by mistake. Changing the server's
+  trust away from `dev` (`POST /admin/servers/:id/trust`) resolves it.
 - **Value-flow budgets** — `GameServer.budgets` (defaults per tier), counted per server and
   hour in `GameServerBudget { serverId, hour, creditsOutCents, gemsOut, itemsOut,
   p2pTransfersCents, newUsers, levelUps, luckycoinsOut, tokensOut, xpOut, battlepassXpOut,
