@@ -58,6 +58,28 @@ extract() { # archive dir
 	esac
 }
 
+install_file() { # src dst: copy next to dst, then rename over it. A running server keeps the old
+	# inode it has mapped; cp over a loaded .so rewrites it in place and crashes srcds (HK, 13 Dec 2026).
+	local tmp="$2.vendor-new.$$"
+	cp -a "$1" "$tmp" && mv -fT "$tmp" "$2" || { rm -f "$tmp"; return 1; }
+}
+
+install_path() { # src dst: like cp -a src dst, file by file through install_file
+	local src="$1" dst="$2" rel
+	if [[ -d "$src" && ! -L "$src" ]]; then
+		mkdir -p "$dst"
+		while IFS= read -r -d '' rel; do
+			if [[ -d "$src/$rel" && ! -L "$src/$rel" ]]; then
+				mkdir -p "$dst/$rel"
+			else
+				install_file "$src/$rel" "$dst/$rel" || return 1
+			fi
+		done < <(cd "$src" && find . -mindepth 1 -printf '%P\0')
+	else
+		install_file "$src" "$dst"
+	fi
+}
+
 install_runtime() { # tf-dir
 	local tf="$1" stage name path archive
 	[[ -d "$tf" ]] || die "not a directory: $tf"
@@ -68,13 +90,13 @@ install_runtime() { # tf-dir
 		extract "$archive" "$stage/$name"
 		while read -r path; do
 			mkdir -p "$tf/$(dirname "$path")"
-			cp -a "$stage/$name/$path" "$tf/$(dirname "$path")/"
+			install_path "$stage/$name/$path" "$tf/$path" || die "install failed: $path"
 		done < <(jq -r --arg a "$name" '.artifacts[$a].install[]' "$LOCK")
 		# Stock configs: never overwrite the server's own copy.
 		while read -r path; do
 			[[ -e "$tf/$path" ]] && continue
 			mkdir -p "$tf/$(dirname "$path")"
-			cp -a "$stage/$name/$path" "$tf/$path"
+			install_path "$stage/$name/$path" "$tf/$path" || die "install failed: $path"
 		done < <(jq -r --arg a "$name" '.artifacts[$a].defaults // [] | .[]' "$LOCK")
 	done
 	cp -n "$stage/metamod/addons/metamod.vdf" "$stage/metamod/addons/metamod_x64.vdf" "$tf/addons/" 2>/dev/null || true
