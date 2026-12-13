@@ -22,8 +22,12 @@
 #include <titan/api>
 #include <titan/common/chat>
 
-/** After the [Titan] tag: 39 visible characters. */
-#define TITAN_ARCADE_REFUSAL "Confirm you're 18+ at " ... TITAN_COLOR_GOLD ... "titan.tf" ... TITAN_COLOR_DEFAULT ... " to play."
+/**
+ * After the [Titan] tag: 54 visible characters. titan.tf/arcade is the page with
+ * the confirm step (sign in with Steam, answer once); the answer reaches this
+ * server through the `arcade` rev within seconds, no reconnect needed.
+ */
+#define TITAN_ARCADE_REFUSAL "Confirm you're 18+ at " ... TITAN_COLOR_GOLD ... "titan.tf/arcade" ... TITAN_COLOR_DEFAULT ... ", then try again."
 
 enum TitanArcade
 {

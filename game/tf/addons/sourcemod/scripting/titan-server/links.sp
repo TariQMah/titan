@@ -95,7 +95,7 @@ public Action Command_Online(int client, int args)
 {
 	if (g_bApi && Server_IsHuman(client))
 	{
-		TitanAPI_Get("/stats/online", null, Links_OnOnline, GetClientUserId(client), 60);
+		TitanAPI_Get("/stats/online", null, Links_OnOnline, GetClientUserId(client), 60, 0, 60);
 	}
 	return Plugin_Handled;
 }

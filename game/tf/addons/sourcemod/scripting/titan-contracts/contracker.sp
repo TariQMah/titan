@@ -36,7 +36,7 @@ void ConTracker_Open(int client)
 		return;
 	}
 	PrintHintText(client, "Powering on ConTracker..");
-	TitanAPI_Get("/contracts/offers", null, ConTracker_OnOffers, GetClientUserId(client), CONTRACT_OFFERS_CACHE);
+	TitanAPI_Get("/contracts/offers", null, ConTracker_OnOffers, GetClientUserId(client), CONTRACT_OFFERS_CACHE, 0, CONTRACT_OFFERS_FRESH);
 }
 
 public Action ConTracker_Timer_Open(Handle timer, any userid)

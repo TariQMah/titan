@@ -260,6 +260,7 @@ public Action Timer_ActionsReopen(Handle timer, int userid)
 public void TitanAPI_OnEventResult(const char[] eventId, const char[] type, const char[] steamId64,
 	TitanEventStatus status, const char[] code, JSONObject result)
 {
+	InvCache_OnEventResult(steamId64, status);
 	if (StrContains(type, "items.") != 0 || StrEqual(type, TITAN_EV_ITEMS_TRADE_LINK)
 		|| status == TitanEvent_Retry || !g_bApi)
 	{

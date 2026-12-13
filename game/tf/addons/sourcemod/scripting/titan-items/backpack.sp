@@ -138,33 +138,15 @@ void Backpack_Open(int client, BackpackView view, const char[] filter, int page 
 		Items_Unavailable(client);
 		return;
 	}
-	Items_Loading(client);
-	StringMap query = new StringMap();
-	char pageText[8];
-	IntToString(page, pageText, sizeof(pageText));
-	query.SetString("page", pageText);
-	query.SetString("limit", INVENTORY_PAGE_SIZE);
-	switch (view)
+	// Local first (titan-items/invcache.sp): a cached page renders at once.
+	JSON cached = InvCache_Get(client, view, filter, page);
+	if (cached != null)
 	{
-		case View_Type:
-		{
-			query.SetString("type", filter);
-		}
-		case View_Rarity:
-		{
-			query.SetString("rarity", filter);
-		}
-		case View_Search:
-		{
-			query.SetString("q", filter);
-		}
-		case View_Chests:
-		{
-			query.SetString("kind", "chest");
-		}
+		Backpack_OnList(200, cached, "", Items_RequestData(client));
+		return;
 	}
-	TitanAPI_Get(path, query, Backpack_OnList, Items_RequestData(client));
-	delete query;
+	Items_Loading(client);
+	InvCache_Fetch(client, view, filter, page, Items_RequestData(client));
 }
 
 public void Backpack_OnList(int status, JSON body, const char[] error, any data)

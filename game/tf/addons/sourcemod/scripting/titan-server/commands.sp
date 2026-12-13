@@ -5,6 +5,8 @@
 // as one menu. Selecting a command prints its description.
 
 #define COMMANDS_CACHE_SECONDS 3600
+/** Served locally while this young (titan-api freshSeconds): no round trip. */
+#define COMMANDS_FRESH_SECONDS 600
 
 enum struct CommandsView
 {
@@ -45,7 +47,7 @@ public Action Command_CommandsMenu(int client, int args)
 		Server_OpenWeb(client, "/commands");
 		return Plugin_Handled;
 	}
-	TitanAPI_Get("/server/commands", null, Commands_OnCategories, GetClientUserId(client), COMMANDS_CACHE_SECONDS);
+	TitanAPI_Get("/server/commands", null, Commands_OnCategories, GetClientUserId(client), COMMANDS_CACHE_SECONDS, 0, COMMANDS_FRESH_SECONDS);
 	return Plugin_Handled;
 }
 
@@ -129,7 +131,7 @@ static void Commands_FetchPage(int client)
 	StringMap query = new StringMap();
 	query.SetString("category", g_CommandsView[client].category);
 	query.SetString("page", page);
-	TitanAPI_Get("/server/commands", query, Commands_OnPage, g_CommandsView[client].userId, COMMANDS_CACHE_SECONDS);
+	TitanAPI_Get("/server/commands", query, Commands_OnPage, g_CommandsView[client].userId, COMMANDS_CACHE_SECONDS, 0, COMMANDS_FRESH_SECONDS);
 	delete query;
 }
 

@@ -3,6 +3,8 @@
 // enabled when the wallet covers them, "Add to Cart", back to the list.
 
 #define INSPECT_CACHE_SECONDS 3600
+/** Served locally while this young (titan-api freshSeconds): no round trip. */
+#define INSPECT_FRESH_SECONDS 300
 
 void Inspect_Show(int client, const char[] id)
 {
@@ -25,7 +27,7 @@ void Inspect_Show(int client, const char[] id)
 	pack.WriteCell(GetClientUserId(client));
 	pack.WriteCell(++g_iInspectSerial[client]);
 	pack.WriteString(id);
-	TitanAPI_Get(path, null, Inspect_OnDetail, pack, INSPECT_CACHE_SECONDS);
+	TitanAPI_Get(path, null, Inspect_OnDetail, pack, INSPECT_CACHE_SECONDS, 0, INSPECT_FRESH_SECONDS);
 }
 
 public void Inspect_OnDetail(int httpStatus, JSON body, const char[] error, any data)

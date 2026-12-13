@@ -270,6 +270,17 @@ if [[ $TITAN_MODE == x1000 ]]; then
 	tf2_install "$X_SMX" "$SM/plugins/"; want+="tf2attributes.smx "
 	tf2_install "$X_GD" "$SM/gamedata/"
 	tf2_install "$G/tf/addons/sourcemod/configs/x1000.default.txt" "$SM/configs/"
+	# RTD (!rtd, the Pocket RTD item): perks, phrases and cvars (on, no Updater) from this repo. With
+	# TITAN_GAMEMODES=1 map-cfg/load_base.cfg loads plugins/disabled/rtd.smx on each map; without it
+	# nothing would, so it goes into plugins/ (the build is in the server archive, not this repo).
+	tf2_install "$G/tf/addons/sourcemod/configs/rtd2_perks.default.cfg" "$SM/configs/"
+	tf2_install "$G"/tf/addons/sourcemod/translations/rtd2*.phrases.txt "$SM/translations/"
+	tf2_install "$G/custom/hub/cfg/plugin.rtd.cfg" "$TF/cfg/sourcemod/"
+	if [[ $TITAN_GAMEMODES == 0 && -f $SM/plugins/disabled/rtd.smx ]]; then
+		as_tf2 cp -p "$SM/plugins/disabled/rtd.smx" "$SM/plugins/"; want+="rtd.smx "
+	elif [[ ! -f $SM/plugins/disabled/rtd.smx ]]; then
+		say "plugins/disabled/rtd.smx missing (server archive): !rtd stays off"
+	fi
 fi
 for p in $TITAN_HUB_PLUGINS; do
 	s=$SM/plugins/disabled/hub/$p.smx
@@ -280,6 +291,9 @@ if [[ $want == *" umc-core.smx "* ]]; then for p in mapchooser nominations rockt
 for f in "$SM"/plugins/*.smx; do
 	[[ $want == *" $(basename "$f") "* ]] || { as_tf2 mv -f "$f" "$SM/plugins/disabled/"; say "disabled $(basename "$f")"; }
 done
+# A loader put in by hand is disabled above: say so, the game modes (and their RTD) stop with it.
+[[ $TITAN_GAMEMODES == 0 && -f $SM/plugins/disabled/titan-mapconfigs.smx ]] \
+	&& say "TITAN_GAMEMODES=0: titan-mapconfigs is off, map-cfg game modes do not load (set it to 1 in $ENV)"
 # data the titan plugins read (never api.cfg / secrets.cfg: those hold the key, see the key slot below)
 tf2_install "$G/tf/addons/sourcemod/gamedata/tf2.titan.txt" "$SM/gamedata/"
 tf2_install "$G/tf/addons/sourcemod/configs/titan/bootstrap.default.json" "$G/tf/addons/sourcemod/configs/titan/precache.default.txt" "$SM/configs/titan/"

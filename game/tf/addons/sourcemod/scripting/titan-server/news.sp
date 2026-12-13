@@ -6,6 +6,8 @@
 // in the MOTD.
 
 #define NEWS_CACHE_SECONDS 300
+/** Served locally while this young (titan-api freshSeconds): no round trip. */
+#define NEWS_FRESH_SECONDS 120
 
 void News_Init()
 {
@@ -26,7 +28,7 @@ public Action Command_News(int client, int args)
 		Titan_PrintToChat(client, "There is no news right now.");
 		return Plugin_Handled;
 	}
-	TitanAPI_Get("/news", null, News_OnLoaded, GetClientUserId(client), NEWS_CACHE_SECONDS);
+	TitanAPI_Get("/news", null, News_OnLoaded, GetClientUserId(client), NEWS_CACHE_SECONDS, 0, NEWS_FRESH_SECONDS);
 	return Plugin_Handled;
 }
 

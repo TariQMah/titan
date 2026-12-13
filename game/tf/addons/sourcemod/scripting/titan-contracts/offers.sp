@@ -6,7 +6,7 @@
 void Offers_Authors(int client)
 {
 	PrintHintText(client, "Loading Contracts..");
-	TitanAPI_Get("/contracts/offers", null, Offers_OnAuthors, GetClientUserId(client), CONTRACT_OFFERS_CACHE);
+	TitanAPI_Get("/contracts/offers", null, Offers_OnAuthors, GetClientUserId(client), CONTRACT_OFFERS_CACHE, 0, CONTRACT_OFFERS_FRESH);
 }
 
 public void Offers_OnAuthors(int httpStatus, JSON body, const char[] error, any userid)
@@ -91,7 +91,7 @@ public int Offers_AuthorsHandler(Menu menu, MenuAction action, int client, int p
 void Offers_List(int client)
 {
 	PrintHintText(client, "Listing Contracts..");
-	TitanAPI_Get("/contracts/offers", null, Offers_OnList, GetClientUserId(client), CONTRACT_OFFERS_CACHE);
+	TitanAPI_Get("/contracts/offers", null, Offers_OnList, GetClientUserId(client), CONTRACT_OFFERS_CACHE, 0, CONTRACT_OFFERS_FRESH);
 }
 
 public void Offers_OnList(int httpStatus, JSON body, const char[] error, any userid)
@@ -176,7 +176,7 @@ void Offers_Detail(int client)
 	PrintHintText(client, "Loading Contract..");
 	char path[64];
 	Format(path, sizeof(path), "/contracts/offers/%s", g_sDetailContract[client]);
-	TitanAPI_Get(path, null, Offers_OnDetail, GetClientUserId(client), CONTRACT_OFFERS_CACHE);
+	TitanAPI_Get(path, null, Offers_OnDetail, GetClientUserId(client), CONTRACT_OFFERS_CACHE, 0, CONTRACT_OFFERS_FRESH);
 }
 
 static void Offers_Block(JSONObject detail, const char[] key, bool score, char[] out, int maxlen)

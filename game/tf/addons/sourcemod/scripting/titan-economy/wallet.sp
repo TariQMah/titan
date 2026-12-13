@@ -201,7 +201,7 @@ public Action Command_Economy(int client, int args)
 	{
 		return Plugin_Handled;
 	}
-	TitanAPI_Get("/economy/summary", null, OnEconomySummary, client == 0 ? 0 : GetClientUserId(client), 300);
+	TitanAPI_Get("/economy/summary", null, OnEconomySummary, client == 0 ? 0 : GetClientUserId(client), 300, 0, 120);
 	if (client != 0)
 	{
 		Titan_PrintToChat(client, "Fetching Economy..");

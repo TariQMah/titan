@@ -242,7 +242,7 @@ static void Tips_Players()
 {
 	if (g_bApi)
 	{
-		TitanAPI_Get("/stats/online", null, OnTipsOnline, 0, 60);
+		TitanAPI_Get("/stats/online", null, OnTipsOnline, 0, 60, 0, 60);
 	}
 }
 

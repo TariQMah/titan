@@ -509,7 +509,7 @@ native void TitanAPI_FlushCounters(int client = 0, bool urgent = false);     // 
 // ---- generic reads (GET relative to base_url, auth added; optional SQLite cache) ----
 // query values are percent-encoded by titan-api (HTTPRequest.AppendQueryParam); never build "?a=b" yourself.
 native void TitanAPI_Get(const char[] path, StringMap query, TitanHttpCallback callback, any data = 0,
-                         int cacheSeconds = 0, int waitSeconds = 0);           // waitSeconds > 0: long-poll, timeout = wait + 10 s
+                         int cacheSeconds = 0, int waitSeconds = 0, int freshSeconds = 0); // wait > 0: long-poll (timeout wait + 10 s); fresh > 0: a cached 200 that young answers locally
 // ---- remote text ----------------------------------------------------------------
 // Strips {color} tags and control bytes from text that came from the website (chat, news,
 // welcome, sponsor). Print it only as an argument ("%s"), never as a format string.
@@ -1079,11 +1079,11 @@ down. On a first boot with an empty `kv` and the API down, `titan-api` loads
 
 ### 7.4 Other reads
 
-Domain `GET` endpoints cover leaderboards, inventory pages, catalogs, offers and so on (see
-§13). They are called with `TitanAPI_Get(path, query, cb, data, cacheSeconds, waitSeconds)`.
-Query values are percent-encoded by `titan-api` (player-typed `?q=` search text included).
-When `cacheSeconds > 0` the body is stored in `kv` under `get:<path>?<sorted query>` and
-served while degraded; `get:*` rows are purged after 24 h or beyond 2 000 rows.
+Domain `GET` endpoints cover leaderboards, inventory pages, catalogs, offers and so on (see §13). They are called with `TitanAPI_Get(path, query, cb, data, cacheSeconds, waitSeconds, freshSeconds)`.
+Query values are percent-encoded by `titan-api` (player-typed `?q=` search text included). When `cacheSeconds > 0` the body is stored in `kv` under `get:<path>?<sorted query>` and
+served while degraded; `get:*` rows are purged after 24 h or beyond 2 000 rows. A key that would not fit 512 bytes is never cached. When `freshSeconds > 0` a stored 200 younger
+than that answers without a request (local first: the API is a ~0.4-1 s round trip from Asia); only server-wide reads use it. The callback never runs inside the call: local and
+offline answers arrive on the next frame, so a caller that pages from its callback cannot recurse.
 
 ### 7.5 Degraded mode
 
@@ -2556,7 +2556,7 @@ void TitanAPI_AddCounter(int client, const char[] key, int delta);
 int  TitanAPI_GetPendingCounter(int client, const char[] key);
 void TitanAPI_FlushCounters(int client = 0, bool urgent = false);
 // reads + text
-void TitanAPI_Get(const char[] path, StringMap query, TitanHttpCallback cb, any data = 0, int cacheSeconds = 0, int waitSeconds = 0);
+void TitanAPI_Get(const char[] path, StringMap query, TitanHttpCallback cb, any data = 0, int cacheSeconds = 0, int waitSeconds = 0, int freshSeconds = 0);
 void TitanAPI_SanitizeRemoteText(char[] text, int maxlen);
 // forwards
 TitanAPI_OnReady(); TitanAPI_OnStateChanged(old, new); TitanAPI_OnBootstrap();

@@ -38,7 +38,7 @@ public Action Command_PreviewItem(int client, int args)
 	}
 	char path[48];
 	Format(path, sizeof(path), "/items/%s", ref);
-	TitanAPI_Get(path, null, Preview_OnItem, GetClientUserId(client), 3600);
+	TitanAPI_Get(path, null, Preview_OnItem, GetClientUserId(client), 3600, 0, 60);
 	return Plugin_Handled;
 }
 
