@@ -5,10 +5,12 @@
 // kicked with the reason and expiry. A ban known from an earlier snapshot
 // (titan-api's cache) is enforced even while the API is down.
 //
-// A missing answer does not block the join: when the section is missing, or
-// came back as an error stub (NOT_PRESENT, UNAVAILABLE), the player joins,
-// the skip is logged (`admin.log {kind: banCheckSkipped, message: reason}`)
-// and the `bans` section is fetched again with backoff. A ban that shows up
+// A missing answer does not block the join: when the section is missing (API
+// unreachable, timed out, 5xx, refused) or came back as an error stub
+// (NOT_PRESENT, UNAVAILABLE), the player joins, the skip is logged and sent
+// as `admin.log {kind: banCheckSkipped, message: reason}` (queued while the
+// API is down; the API opens a `banCheckSkipped` alert for staff), and the
+// `bans` section is fetched again with backoff. A ban that shows up
 // later still kicks (update forward or retry). The one error that refuses
 // the join is DEV_SERVER_RESTRICTED: a dev-trust server only serves its dev
 // list, so everyone else is told this is a staff test server.
@@ -62,9 +64,31 @@ bool Bans_Check(int client, bool joining)
 	}
 	if (!known && joining)
 	{
-		Bans_Skip(client, error[0] != '\0' ? error : "missing");
+		char reason[64];
+		Bans_SkipReason(error, reason, sizeof(reason));
+		Bans_Skip(client, reason);
 	}
 	return false;
+}
+
+/**
+ * Why there is no ban answer: the section's error stub when it has one,
+ * else what titan-api's breaker says about the API.
+ */
+static void Bans_SkipReason(const char[] error, char[] reason, int maxlen)
+{
+	if (error[0] != '\0')
+	{
+		strcopy(reason, maxlen, error);
+		return;
+	}
+	switch (TitanAPI_GetState())
+	{
+		case TitanApi_Degraded: strcopy(reason, maxlen, "API unreachable (timeout or 5xx)");
+		case TitanApi_Misconfigured: strcopy(reason, maxlen, "API refused the server (401/403)");
+		case TitanApi_Starting: strcopy(reason, maxlen, "API not answered yet");
+		default: strcopy(reason, maxlen, "section missing");
+	}
 }
 
 /** Kick for the ban in the section unless it already ran out. */
