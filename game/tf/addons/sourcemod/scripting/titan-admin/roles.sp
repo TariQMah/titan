@@ -89,12 +89,20 @@ public void Roles_FinishFrame(any userId)
 	}
 }
 
-/** The roles section arrived: finish a pending admin check, else re-apply. */
+/**
+ * A snapshot arrived: finish a pending admin check once nothing is left to
+ * wait for, else re-apply. A snapshot fetched before the session.start is
+ * applied carries `bans` as a NOT_PRESENT stub; the wait goes on for the
+ * refetch (or its timeout) instead of skipping the ban check.
+ */
 void Roles_OnPlayerLoaded(int client)
 {
 	if (g_bRolesPending[client])
 	{
-		Roles_Finish(client);
+		if (Roles_Ready(client))
+		{
+			Roles_Finish(client);
+		}
 		return;
 	}
 	Roles_Apply(client);

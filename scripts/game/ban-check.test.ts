@@ -138,6 +138,16 @@ describe("titan-admin ban check", () => {
 		expect(retry).toContain("Bans_Check(client, false)");
 	});
 
+	test("a snapshot without the bans answer (NOT_PRESENT before session.start) does not end the wait", () => {
+		const loaded = fn(
+			read("titan-admin/roles.sp"),
+			"void Roles_OnPlayerLoaded(int client)"
+		);
+		expect(loaded).toContain(
+			"if (g_bRolesPending[client])\n\t{\n\t\tif (Roles_Ready(client))\n\t\t{\n\t\t\tRoles_Finish(client);"
+		);
+	});
+
 	test("the admin check stops waiting once the API refused the player here", () => {
 		expect(read("titan-admin/roles.sp")).toContain(
 			"return (Roles_Available(client) && Bans_Known(client)) || Bans_Restricted(client);"
