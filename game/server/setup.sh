@@ -11,6 +11,7 @@
 #   2. this repo (sparse: game/, packages/game-contract) in /srv/titan/src at --ref (default main)
 #   3. Metamod, SourceMod, REST in Pawn from game/vendor/lock.json (sha256 checked)
 #   4. compiles titan-mapfetch and the titan plugins of TITAN_PLUGINS with the pinned compiler
+#      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server)
 #   5. server.cfg, mapcycle, rcon secret, SourceMod admins (from a list kept only on the VM)
 #   6. the map helper (maps on demand from FastDL, disk cap) and the rotation's maps
 #   7. systemd: titan-tf2 (the game), titan-mapfetch (the helper), hourly TF2 update check, log cleanup
@@ -132,6 +133,9 @@ TITAN_MAPFETCH_PORT=27080
 # 1 = titan-lock holds sv_cheats, sv_allowupload, sv_allowdownload 0 and map server commands off
 # (titan-server turns uploads, downloads and point_servercommand on). 0 only for a production server.
 TITAN_LOCK=1
+# Game mode: empty = plain TF2; x1000 = TF2x1000 (weapon stats x1000). x1000 runs the 32-bit server:
+# its tf2attributes has no 64-bit build.
+TITAN_MODE=
 EOF
 }
 if [[ ! -f $ENV ]]; then
@@ -145,6 +149,8 @@ fi
 chmod 644 "$ENV"
 set -a; . "$ENV"; set +a
 [[ $TITAN_PORT =~ ^[0-9]+$ && $TITAN_MAXPLAYERS =~ ^[0-9]+$ && $TITAN_MAP =~ ^[A-Za-z0-9_.-]+$ ]] || { say "bad TITAN_PORT/MAXPLAYERS/MAP in $ENV"; exit 2; }
+TITAN_MODE=${TITAN_MODE:-}
+[[ -z $TITAN_MODE || $TITAN_MODE == x1000 ]] || { say "bad TITAN_MODE in $ENV (empty or x1000)"; exit 2; }
 
 # ------------------------------------------------------------------ 1. packages, user, TF2
 export DEBIAN_FRONTEND=noninteractive
@@ -188,6 +194,23 @@ chmod -R a+rX "$VENDOR_CACHE"
 as_tf2 env VENDOR_CACHE="$VENDOR_CACHE" bash "$G/scripts/vendor.sh" install "$TF" >>"$LOG" 2>&1 || { say "vendor install FAILED (see $LOG)"; exit 1; }
 # Metamod loads SourceMod through this file; vendor.sh copies only the metamod binaries, not it.
 printf '"Metamod Plugin"\n{\n\t"alias"\t\t"sourcemod"\n\t"file"\t\t"addons/sourcemod/bin/sourcemod_mm"\n}\n' | tf2_write "$TF/addons/metamod/sourcemod.vdf" 644
+# TITAN_MODE=x1000: tf2attributes 1.7.5.1 (FlaminSarge). The release build, pinned by sha256 like
+# lock.json: its source does not compile with the SourceMod 1.12 compiler. root downloads, tf2 installs.
+pinned() { # url sha256 -> verified file in the vendor cache
+	local f; f=$VENDOR_CACHE/x1000/$(basename "$1")
+	mkdir -p "$VENDOR_CACHE/x1000"
+	if ! echo "$2  $f" | sha256sum -c --quiet - >/dev/null 2>&1; then
+		curl -fsSL --retry 3 -o "$f.dl" "$1" && echo "$2  $f.dl" | sha256sum -c --quiet - >/dev/null 2>&1 \
+			|| { rm -f "$f.dl"; say "download or sha256 FAILED: $1" >&2; return 1; }
+		mv -f "$f.dl" "$f"
+	fi
+	chmod -R a+rX "$VENDOR_CACHE/x1000"; echo "$f"
+}
+if [[ $TITAN_MODE == x1000 ]]; then
+	u=https://github.com/FlaminSarge/tf2attributes/releases/download/v1.7.5.1
+	X_SMX=$(pinned "$u/tf2attributes.smx" 4f0ceeaf8318c493a7430c3f8c707f5b98d6dfe931c3734262d1b2ffb88d1b4d) || exit 1
+	X_GD=$(pinned "$u/tf2.attributes.txt" be6c3c62b2bda83da2c33ecde00a111572591d3386fe51e59c7f2283078dda22) || exit 1
+fi
 
 # ------------------------------------------------------------------ 4. plugins
 BUILD=$R/build
@@ -196,6 +219,7 @@ bash "$G/scripts/vendor.sh" fetch compiler "$BUILD.new/sm" >>"$LOG" 2>&1
 SPCOMP=$BUILD.new/sm/addons/sourcemod/scripting/spcomp64
 INC=$BUILD.new/sm/addons/sourcemod/scripting/include
 own=(titan-mapfetch); [[ ${TITAN_LOCK:-1} == 1 ]] && own+=(titan-lock)
+[[ $TITAN_MODE == x1000 ]] && own+=(tf2x1000)
 for p in "${own[@]}"; do
 	"$SPCOMP" "$G/server/plugins/$p.sp" -i"$INC" -i"$G/tf/addons/sourcemod/scripting/include" -E -O2 -v0 \
 		-o"$BUILD.new/plugins/$p.smx" >>"$LOG" 2>&1 || { say "$p compile FAILED (see $LOG)"; exit 1; }
@@ -227,6 +251,11 @@ for p in $TITAN_SM_STOCK; do
 	[[ -f $s ]] || s=$BUILD/sm/addons/sourcemod/plugins/disabled/$p.smx   # mapchooser, nominations, rockthevote ship here
 	[[ -f $s ]] && { tf2_install "$s" "$SM/plugins/"; want+="$p.smx "; } || say "stock plugin $p not in SourceMod: skipped"
 done
+if [[ $TITAN_MODE == x1000 ]]; then
+	tf2_install "$X_SMX" "$SM/plugins/"; want+="tf2attributes.smx "
+	tf2_install "$X_GD" "$SM/gamedata/"
+	tf2_install "$G/tf/addons/sourcemod/configs/x1000.default.txt" "$SM/configs/"
+fi
 for f in "$SM"/plugins/*.smx; do
 	[[ $want == *" $(basename "$f") "* ]] || { as_tf2 mv -f "$f" "$SM/plugins/disabled/"; say "disabled $(basename "$f")"; }
 done
@@ -328,6 +357,7 @@ sudo -u tf2 python3 "$R/bin/mapfetch.py" rotation 2>>"$LOG" | while read -r l; d
 
 # ------------------------------------------------------------------ 7. systemd
 BIN=srcds_run_64; [[ -x $SRV/srcds_run_64 ]] || BIN=srcds_run
+[[ $TITAN_MODE == x1000 ]] && BIN=srcds_run   # tf2attributes has no 64-bit build
 unit() { local f=/etc/systemd/system/$1; local new; new=$(cat); if [[ ! -f $f ]] || [[ "$(cat "$f")" != "$new" ]]; then echo "$new" > "$f"; CHANGED=1; fi; }
 CHANGED=0
 unit titan-tf2.service <<UNIT
