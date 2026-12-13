@@ -360,6 +360,10 @@ if [[ ! -f /etc/titan/mapcycle.txt ]]; then
 		koth_orbit_final ctf_2fort_cool > /etc/titan/mapcycle.txt
 fi
 tf2_write "$TF/cfg/mapcycle.txt" 644 < /etc/titan/mapcycle.txt
+# Join MOTD: dynamic_motd (in TITAN_HUB_PLUGINS) opens titan_dynamicmotd_url on join. Players with
+# cl_disablehtmlmotd 1 get this text instead of the stock Valve map list (cfg/motd_default.txt).
+tf2_write "$TF/cfg/motd.txt" 644 < "$G/tf/cfg/motd_default.txt"
+tf2_write "$TF/cfg/motd_text.txt" 644 < "$G/tf/cfg/motd_default.txt"
 # SourceMod admins: titan.tf staff, same group and flags as the Renown servers (all but root z and rcon m)
 c=$SM/configs
 {
