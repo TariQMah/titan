@@ -83,8 +83,11 @@ describe("banCheckSkipped alert", () => {
 		const { alerts, sim } = await skipOnce("NOT_PRESENT");
 		expect(alerts[0]?.data?.lastReason).toBe("NOT_PRESENT");
 
-		// More skips on the same server bump the same alert.
+		// More skips on the same server bump the same alert. Two players of one
+		// batch are applied in parallel, so each skip gets its own flush to
+		// make the last reason deterministic.
 		sim.emit("admin.log", PLAYER, skipped("section missing"));
+		await sim.flush();
 		sim.emit("admin.log", MOD, skipped(UNREACHABLE));
 		await sim.flush();
 		const all = await GameAlertModel.find(OPEN).lean<SkipAlert[]>();
