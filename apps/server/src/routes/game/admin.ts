@@ -18,6 +18,7 @@ import { logStaffAction } from "../../services/admin/logs";
 import { listEvents, serverSync } from "../../services/game/core/audit";
 import { unsuspendServer } from "../../services/game/core/budgets";
 import { rebindInstall } from "../../services/game/core/install";
+import { assertDevTrustAllowed } from "../../services/servers/dev-trust";
 import { actorOf } from "../admin/shared";
 
 /** `address (id)` of a game server for the staff audit log. */
@@ -98,6 +99,14 @@ export const adminGameRoutes = new Hono<AppEnv>()
 					"REASON_REQUIRED",
 					"Give a reason for the trust change."
 				);
+			}
+			if (body.trust === "dev") {
+				const server = await GameServerModel.findById(c.req.valid("param").id)
+					.select("address locked")
+					.lean();
+				if (server) {
+					assertDevTrustAllowed({ ...server, trust: "dev" });
+				}
 			}
 			const $set: Record<string, unknown> = {};
 			if (body.trust) {

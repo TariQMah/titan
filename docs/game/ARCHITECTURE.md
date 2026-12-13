@@ -1200,7 +1200,7 @@ is on that server. The server therefore bounds what each token can do.
   A type outside the server's capabilities is `rejected FORBIDDEN_TYPE`; an endpoint outside
   them returns 403.
 - **`dev` servers** additionally accept only SteamIDs listed in `GameServer.devSteamIds`, so a
-  dev box cannot touch real players' economies.
+  dev box cannot touch real players' economies. Because a dev server refuses everyone else, `dev` is only allowed on a private address (10/8, 172.16/12, 192.168/16, 100.64/10, 127/8, 169.254/16, `localhost`) or on a server marked `locked` (join password): the GameServer model (create/save), the trust route and the registry edit refuse anything else with `DEV_TRUST_PUBLIC` (`devTrustProblem` in @hype/db), and a public, unlocked dev row written straight into the database runs as `community` (`effectiveTrust`), so it never refuses players.
 - **Value-flow budgets** — `GameServer.budgets` (defaults per tier), counted per server and
   hour in `GameServerBudget { serverId, hour, creditsOutCents, gemsOut, itemsOut,
   p2pTransfersCents, newUsers, levelUps, luckycoinsOut, tokensOut, xpOut, battlepassXpOut,

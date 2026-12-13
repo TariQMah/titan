@@ -1,5 +1,6 @@
 // Per-server privilege model (ARCHITECTURE.md §9.2): trust tier, capability
 // classes and value-flow budgets, resolved once per request.
+import { devTrustProblem } from "@hype/db";
 import type { EventClass, ServerBudgets, Trust } from "@hype/game-contract";
 import {
 	DEFAULT_BUDGETS,
@@ -17,6 +18,7 @@ export interface GameServerDoc {
 	budgets?: Partial<Record<keyof ServerBudgets, number | null>> | null;
 	capabilities?: string[] | null;
 	devSteamIds?: string[] | null;
+	locked?: boolean | null;
 	region?: string | null;
 	tags?: string[] | null;
 	trust?: string | null;
@@ -56,8 +58,23 @@ export function effectiveBudgets(
 	return merged;
 }
 
+/**
+ * The tier a request runs on. A `dev` row on a public, unlocked address runs
+ * as `community`: the model and the admin routes refuse such a row, but a
+ * record written straight into the database skips them (13 Dec 2026), and a
+ * dev server would refuse every player who is not on its dev list.
+ */
+export function effectiveTrust(
+	doc: Pick<GameServerDoc, "address" | "locked" | "trust">
+): Trust {
+	if (!isTrust(doc.trust) || devTrustProblem(doc)) {
+		return "community";
+	}
+	return doc.trust;
+}
+
 export function toServerCtx(doc: GameServerDoc): GameServerCtx {
-	const trust = isTrust(doc.trust) ? doc.trust : "community";
+	const trust = effectiveTrust(doc);
 	return {
 		_id: doc._id,
 		address: doc.address,
