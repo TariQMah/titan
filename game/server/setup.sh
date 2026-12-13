@@ -11,7 +11,8 @@
 #   2. this repo (sparse: game/, packages/game-contract) in /srv/titan/src at --ref (default main)
 #   3. Metamod, SourceMod, REST in Pawn from game/vendor/lock.json (sha256 checked)
 #   4. compiles titan-mapfetch and the titan plugins of TITAN_PLUGINS with the pinned compiler
-#      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server)
+#      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server;
+#      TITAN_GAMEMODES=1 adds titan-mapconfigs and the old Hub's per-map game mode configs)
 #   5. server.cfg, mapcycle, rcon secret, SourceMod admins (from a list kept only on the VM)
 #   6. the map helper (maps on demand from FastDL, disk cap) and the rotation's maps
 #   7. systemd: titan-tf2 (the game), titan-mapfetch (the helper), hourly TF2 update check, log cleanup
@@ -136,6 +137,10 @@ TITAN_LOCK=1
 # Game mode: empty = plain TF2; x1000 = TF2x1000 (weapon stats x1000). x1000 runs the 32-bit server:
 # its tf2attributes has no 64-bit build.
 TITAN_MODE=
+# 1 = the old Hub's game modes: titan-mapconfigs runs cfg/sourcemod/map-cfg/<mode>/<map prefix>.cfg
+# on every map; those load the archived game mode plugins from plugins/disabled/<mode>/ (installed
+# from the server archive, not from this repo). The configs also set hostname and cvars per mode.
+TITAN_GAMEMODES=0
 EOF
 }
 if [[ ! -f $ENV ]]; then
@@ -151,6 +156,8 @@ set -a; . "$ENV"; set +a
 [[ $TITAN_PORT =~ ^[0-9]+$ && $TITAN_MAXPLAYERS =~ ^[0-9]+$ && $TITAN_MAP =~ ^[A-Za-z0-9_.-]+$ ]] || { say "bad TITAN_PORT/MAXPLAYERS/MAP in $ENV"; exit 2; }
 TITAN_MODE=${TITAN_MODE:-}
 [[ -z $TITAN_MODE || $TITAN_MODE == x1000 ]] || { say "bad TITAN_MODE in $ENV (empty or x1000)"; exit 2; }
+TITAN_GAMEMODES=${TITAN_GAMEMODES:-0}
+[[ $TITAN_GAMEMODES == [01] ]] || { say "bad TITAN_GAMEMODES in $ENV (0 or 1)"; exit 2; }
 
 # ------------------------------------------------------------------ 1. packages, user, TF2
 export DEBIAN_FRONTEND=noninteractive
@@ -220,6 +227,7 @@ SPCOMP=$BUILD.new/sm/addons/sourcemod/scripting/spcomp64
 INC=$BUILD.new/sm/addons/sourcemod/scripting/include
 own=(titan-mapfetch); [[ ${TITAN_LOCK:-1} == 1 ]] && own+=(titan-lock)
 [[ $TITAN_MODE == x1000 ]] && own+=(tf2x1000)
+[[ $TITAN_GAMEMODES == 1 ]] && own+=(titan-mapconfigs)
 for p in "${own[@]}"; do
 	"$SPCOMP" "$G/server/plugins/$p.sp" -i"$INC" -i"$G/tf/addons/sourcemod/scripting/include" -E -O2 -v0 \
 		-o"$BUILD.new/plugins/$p.smx" >>"$LOG" 2>&1 || { say "$p compile FAILED (see $LOG)"; exit 1; }
@@ -265,6 +273,13 @@ tf2_install "$G/tf/addons/sourcemod/configs/titan/bootstrap.default.json" "$G/tf
 as_tf2 cp -rn "$BUILD/sm/addons/sourcemod/translations/." "$SM/translations/" 2>/dev/null || true
 as_tf2 cp -rn "$BUILD/sm/addons/sourcemod/configs/." "$SM/configs/" 2>/dev/null || true   # stock defaults only where missing
 as_tf2 cp -rn "$BUILD/sm/cfg/sourcemod" "$TF/cfg/" 2>/dev/null || true
+# TITAN_GAMEMODES=1: the Hub's per-map configs (game/custom/hub/map-cfg), replaced as a whole
+if [[ $TITAN_GAMEMODES == 1 ]]; then
+	as_tf2 rm -rf "$TF/cfg/sourcemod/map-cfg.new"
+	as_tf2 cp -r "$G/custom/hub/map-cfg" "$TF/cfg/sourcemod/map-cfg.new"
+	as_tf2 rm -rf "$TF/cfg/sourcemod/map-cfg"
+	as_tf2 mv -T "$TF/cfg/sourcemod/map-cfg.new" "$TF/cfg/sourcemod/map-cfg"
+fi
 
 # ------------------------------------------------------------------ 5. config, secrets, admins
 S=$R/secrets
