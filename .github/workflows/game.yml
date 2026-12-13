@@ -40,7 +40,7 @@ jobs:
         run: >
           SPCOMP=$PWD/.sm/addons/sourcemod/scripting/spcomp64
           SM_INCLUDE=$PWD/.sm/addons/sourcemod/scripting/include
-          scripts/game/compile.sh --each-standalone --version "3.1.0.${{ github.run_number }}"
+          scripts/game/compile.sh --each-standalone --version "3.1.0.${{ github.run_number }}" --commit "${{ github.sha }}"
       - name: Lint plugins
         run: scripts/game/lint.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
