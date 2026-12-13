@@ -64,9 +64,13 @@ function args(text: string): string[] {
 }
 
 /** Every `TitanAPI_Get(...)` call of the plugin sources: file, args, offset. */
-function getCalls(): { file: string; args: string[]; at: number; src: string }[] {
-	const calls: { file: string; args: string[]; at: number; src: string }[] =
-		[];
+function getCalls(): {
+	file: string;
+	args: string[];
+	at: number;
+	src: string;
+}[] {
+	const calls: { file: string; args: string[]; at: number; src: string }[] = [];
 	const files = readdirSync(SCRIPTING, { recursive: true, encoding: "utf8" })
 		.filter((f) => f.endsWith(".sp") && !f.startsWith("include"))
 		.map((f) => f.replaceAll("\\", "/"));
@@ -83,7 +87,12 @@ function getCalls(): { file: string; args: string[]; at: number; src: string }[]
 					depth -= 1;
 				}
 			}
-			calls.push({ file, args: args(src.slice(start, i - 1)), at: m.index, src });
+			calls.push({
+				file,
+				args: args(src.slice(start, i - 1)),
+				at: m.index,
+				src,
+			});
 		}
 	}
 	return calls;
@@ -142,16 +151,20 @@ describe("TitanAPI_Get: no recursion, bounded cache key (heap)", () => {
 	});
 
 	test("a key that would be cut is never cached", () => {
-		expect(key).toContain("snap.GetKey(i, name, sizeof(name)) >= sizeof(name) - 1");
-		expect(key).toContain("query.GetString(name, value, sizeof(value), valueLen)");
+		expect(key).toContain(
+			"snap.GetKey(i, name, sizeof(name)) >= sizeof(name) - 1"
+		);
+		expect(key).toContain(
+			"query.GetString(name, value, sizeof(value), valueLen)"
+		);
 		expect(key).toContain("valueLen >= sizeof(value) - 1 || len >= maxlen - 1");
 		expect(key).toContain("char name[64], value[256];");
 		expect(get).toMatch(
 			/if \(waitSeconds > 0 \|\| !Http_CacheKey\(path, query, cacheKey, sizeof\(cacheKey\)\)\)\s*\{\s*cacheKey\[0\] = '\\0';\s*cacheSeconds = 0;\s*freshSeconds = 0;/u
 		);
 		// The response side reads back the same key size.
-		const sizes = [...http.matchAll(/char cacheKey\[(\d+)\]/gu)].map((m) =>
-			Number(m[1])
+		const sizes = [...http.matchAll(/char cacheKey\[(?<size>\d+)\]/gu)].map(
+			(m) => Number(m.groups?.size)
 		);
 		expect(sizes).toEqual([512, 512]);
 	});
