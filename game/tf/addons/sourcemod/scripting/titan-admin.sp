@@ -4,10 +4,10 @@
 // - roles: `OnClientPreAdminCheck` waits (≤ 3 s) for the player's `roles`
 //   snapshot section, applies SourceMod flags/immunity/group, then calls
 //   `NotifyPostAdminCheck`; updates are re-applied live (legacy role.sp);
-// - bans: the website ban (`bans` section) is enforced at join and on every
-//   update. Without any bans data (API degraded, no cache, or titan-api not
-//   loaded) the join is refused (fail closed) and
-//   `admin.log {kind: banCheckSkipped}` is queued;
+// - bans: the website ban (`bans` section, or the cached copy) is enforced at
+//   join and on every update. Without a ban answer the player joins,
+//   `admin.log {kind: banCheckSkipped}` is queued and the lookup is retried
+//   with backoff; a dev-trust server refuses players outside its dev list;
 // - in-game bans/unbans become `admin.ban` / `admin.unban` events (official
 //   servers only): the SourceBans++ `SBPP_OnBanPlayer` mirror until SBPP is
 //   retired, and the basebans `OnBanClient`/`OnBanIdentity`/`OnRemoveBan`
@@ -115,10 +115,11 @@ public void OnClientDisconnect(int client)
 
 public void OnClientPostAdminCheck(int client)
 {
-	// Fail closed: without titan-api no ban check can run, so no one joins.
+	// Without titan-api no ban check can run: the player joins, and the gap is
+	// logged so it shows in the error log.
 	if (!g_bApi && Admin_IsHuman(client))
 	{
-		Bans_KickUnverified(client);
+		LogError("banCheckSkipped: titan-api is not loaded, %L joined without a ban check", client);
 	}
 }
 

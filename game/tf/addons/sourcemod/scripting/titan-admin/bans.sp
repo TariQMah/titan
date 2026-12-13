@@ -2,12 +2,16 @@
 //
 // Enforcement: the `bans` section (website `Ban`, authoritative) is checked
 // when the admin check finishes and on every update; a banned player is
-// kicked with the reason and expiry. The check fails closed: a player who
-// joins without any bans data (API degraded and nothing cached, or the
-// snapshot still missing after the admin check wait) is kicked with a
-// try-again message, and the join is queued as
-// `admin.log {kind: banCheckSkipped}` for staff to review. The same applies
-// when titan-api is not loaded (titan-admin.sp, OnClientPostAdminCheck).
+// kicked with the reason and expiry. A ban known from an earlier snapshot
+// (titan-api's cache) is enforced even while the API is down.
+//
+// A missing answer does not block the join: when the section is missing, or
+// came back as an error stub (NOT_PRESENT, UNAVAILABLE), the player joins,
+// the skip is logged (`admin.log {kind: banCheckSkipped, message: reason}`)
+// and the `bans` section is fetched again with backoff. A ban that shows up
+// later still kicks (update forward or retry). The one error that refuses
+// the join is DEV_SERVER_RESTRICTED: a dev-trust server only serves its dev
+// list, so everyone else is told this is a staff test server.
 //
 // Mirroring (official servers): SourceBans++ bans (`SBPP_OnBanPlayer`, until
 // SBPP is retired at cutover) and, without SBPP, basebans bans/unbans
@@ -17,17 +21,25 @@
 // rejects it the local ban is written as a fallback.
 
 #define BAN_FALLBACK_COMMAND "titan-admin-fallback"
+#define BAN_DEV_RESTRICTED "DEV_SERVER_RESTRICTED"
+#define BAN_RETRY_FIRST_SECONDS 15.0
+#define BAN_RETRY_MAX_TRIES 5
 
 bool g_bBanSkipLogged[MAXPLAYERS + 1];
+bool g_bBanRetrying[MAXPLAYERS + 1];
+int g_iBanRetries[MAXPLAYERS + 1];
 
 void Bans_Reset(int client)
 {
 	g_bBanSkipLogged[client] = false;
+	g_bBanRetrying[client] = false;
+	g_iBanRetries[client] = 0;
 }
 
 /**
  * Enforce the ban section. Returns true when the client was kicked.
- * `joining`: the admin check just finished; without bans data the player is kicked.
+ * `joining`: the admin check just finished; without bans data the player
+ * joins and the lookup is retried in the background.
  */
 bool Bans_Check(int client, bool joining)
 {
@@ -36,21 +48,28 @@ bool Bans_Check(int client, bool joining)
 		return false;
 	}
 	bool banned;
-	if (!TitanAPI_GetBool(client, "bans.banned", banned))
+	bool known = TitanAPI_GetBool(client, "bans.banned", banned);
+	if (known && banned && Bans_KickIfActive(client))
 	{
-		// Fail closed: a join without bans data is refused. After the join an
-		// update without the section changes nothing (the player was checked).
-		if (joining)
-		{
-			Bans_KickUnverified(client);
-			return true;
-		}
-		return false;
+		return true;
 	}
-	if (!banned)
+	char error[64];
+	Bans_SectionError(client, error, sizeof(error));
+	if (StrEqual(error, BAN_DEV_RESTRICTED))
 	{
-		return false;
+		KickClient(client, "This is a staff test server. Find a public Titan server at titan.tf/servers");
+		return true;
 	}
+	if (!known && joining)
+	{
+		Bans_Skip(client, error[0] != '\0' ? error : "missing");
+	}
+	return false;
+}
+
+/** Kick for the ban in the section unless it already ran out. */
+static bool Bans_KickIfActive(int client)
+{
 	int expiresAt;
 	bool permanent;
 	TitanAPI_GetBool(client, "bans.active.permanent", permanent);
@@ -77,6 +96,22 @@ bool Bans_Check(int client, bool joining)
 	return true;
 }
 
+/** The `error` of the live `bans` section stub ("" when the section has data or is missing). */
+static void Bans_SectionError(int client, char[] error, int maxlen)
+{
+	error[0] = '\0';
+	JSONObject section = view_as<JSONObject>(TitanAPI_GetJSON(client, "bans"));
+	if (section == null)
+	{
+		return;
+	}
+	if (section.HasKey("error"))
+	{
+		section.GetString("error", error, maxlen);
+	}
+	delete section;
+}
+
 /** True when the player's bans section is loaded (from the API or the cache). */
 bool Bans_Known(int client)
 {
@@ -84,18 +119,62 @@ bool Bans_Known(int client)
 	return g_bApi && TitanAPI_GetBool(client, "bans.banned", banned);
 }
 
-/** Refuse a join whose ban status could not be checked (fail closed). */
-void Bans_KickUnverified(int client)
+/** True when the API said this dev-trust server does not serve the player. */
+bool Bans_Restricted(int client)
 {
-	if (g_bApi && !g_bBanSkipLogged[client])
+	if (!g_bApi)
 	{
-		g_bBanSkipLogged[client] = true;
-		Bans_LogSkipped(client);
+		return false;
 	}
-	KickClient(client, "Titan could not check your ban status right now. Please try again in a minute");
+	char error[64];
+	Bans_SectionError(client, error, sizeof(error));
+	return StrEqual(error, BAN_DEV_RESTRICTED);
 }
 
-static void Bans_LogSkipped(int client)
+/** Let a join without a ban answer through: log it once and retry the lookup. */
+static void Bans_Skip(int client, const char[] reason)
+{
+	if (!g_bBanSkipLogged[client])
+	{
+		g_bBanSkipLogged[client] = true;
+		LogMessage("banCheckSkipped: %L joined without a ban answer (%s); retrying", client, reason);
+		Bans_LogSkipped(client, reason);
+	}
+	if (!g_bBanRetrying[client])
+	{
+		g_bBanRetrying[client] = true;
+		g_iBanRetries[client] = 0;
+		CreateTimer(BAN_RETRY_FIRST_SECONDS, Timer_BansRetry, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
+	}
+}
+
+/** Backoff retry (15 s, 30 s, 60 s, ...): ask for the `bans` section again until it arrives. */
+public Action Timer_BansRetry(Handle timer, any userId)
+{
+	int client = GetClientOfUserId(userId);
+	if (client == 0 || !g_bBanRetrying[client] || !g_bApi)
+	{
+		return Plugin_Stop;
+	}
+	// An answer that arrived in the meantime (ban or restriction) kicks here.
+	if (Bans_Check(client, false) || Bans_Known(client))
+	{
+		g_bBanRetrying[client] = false;
+		return Plugin_Stop;
+	}
+	if (++g_iBanRetries[client] > BAN_RETRY_MAX_TRIES)
+	{
+		g_bBanRetrying[client] = false;
+		LogMessage("banCheckSkipped: no ban answer for %L after %d tries; giving up until the next update", client, BAN_RETRY_MAX_TRIES);
+		return Plugin_Stop;
+	}
+	TitanAPI_RefreshPlayer(client, "bans");
+	float delay = BAN_RETRY_FIRST_SECONDS * Pow(2.0, float(g_iBanRetries[client]));
+	CreateTimer(delay, Timer_BansRetry, userId, TIMER_FLAG_NO_MAPCHANGE);
+	return Plugin_Stop;
+}
+
+static void Bans_LogSkipped(int client, const char[] reason)
 {
 	if (!Admin_CanEmit())
 	{
@@ -105,7 +184,7 @@ static void Bans_LogSkipped(int client)
 	GetClientName(client, name, sizeof(name));
 	JSONObject payload = new JSONObject();
 	payload.SetString("kind", "banCheckSkipped");
-	payload.SetString("message", "");
+	payload.SetString("message", reason);
 	payload.SetString("name", name);
 	TitanAPI_Emit(client, TITAN_EV_ADMIN_LOG, payload, TITAN_EV_ADMIN_LOG_FLAGS);
 	delete payload;

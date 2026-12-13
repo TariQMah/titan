@@ -4,7 +4,8 @@
 // OnClientPreAdminCheck blocks the admin check (Plugin_Handled) until the
 // player's `roles` section is loaded — from the API or titan-api's SQLite
 // cache — together with the `bans` section, or 3 s passed (10 s while the
-// API is online). Then the core admin checks run (admins.cfg etc.), the
+// API is online); a dev-server refusal of the player ends the wait at once.
+// Then the core admin checks run (admins.cfg etc.), the
 // website flags/immunity/group are merged in, the ban check runs and
 // NotifyPostAdminCheck lets reserved slots, immunity, basecomm and
 // admin-only commands see the right roles. Without a cached section (API down
@@ -36,6 +37,12 @@ static bool Roles_Available(int client)
 	return g_bApi && TitanAPI_IsPlayerLoaded(client) && TitanAPI_GetString(client, "roles.siteRole", role, sizeof(role));
 }
 
+/** Nothing left to wait for: roles and bans loaded, or the API refused the player here. */
+static bool Roles_Ready(int client)
+{
+	return (Roles_Available(client) && Bans_Known(client)) || Bans_Restricted(client);
+}
+
 Action Roles_OnPreAdminCheck(int client)
 {
 	if (IsFakeClient(client) || !g_bApi)
@@ -44,7 +51,7 @@ Action Roles_OnPreAdminCheck(int client)
 	}
 	g_bRolesPending[client] = true;
 	g_flRolesSince[client] = GetEngineTime();
-	if (Roles_Available(client) && Bans_Known(client))
+	if (Roles_Ready(client))
 	{
 		RequestFrame(Roles_FinishFrame, GetClientUserId(client));
 	}
@@ -63,9 +70,9 @@ public Action Timer_RolesWait(Handle timer, any userId)
 		return Plugin_Stop;
 	}
 	// Wait for both sections; online, the snapshot is on its way, so give it
-	// longer before the fail-closed ban check refuses the join.
+	// longer before the player joins without them (the ban lookup then retries).
 	float wait = TitanAPI_GetState() == TitanApi_Online ? ROLES_WAIT_ONLINE_SECONDS : ROLES_WAIT_SECONDS;
-	if ((Roles_Available(client) && Bans_Known(client)) || GetEngineTime() - g_flRolesSince[client] >= wait)
+	if (Roles_Ready(client) || GetEngineTime() - g_flRolesSince[client] >= wait)
 	{
 		Roles_Finish(client);
 		return Plugin_Stop;
