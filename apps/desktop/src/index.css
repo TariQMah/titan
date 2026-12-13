@@ -39,15 +39,17 @@
 }
 
 /*
- * The window is the sidebar colour right up to the frame: no page gutter
- * (the site's `scrollbar-gutter: stable` left a 10 px strip of --background
- * at the right edge) and nothing under #root but the window colour.
+ * The window is one surface right up to the frame: the sidebar has no fill of
+ * its own, the page has no panel, and the Windows 11 caption is tinted the
+ * same (src-tauri/src/window_chrome.rs), so the sidebar runs the full height.
+ * No page gutter either (the site's `scrollbar-gutter: stable` left a 10 px
+ * strip at the right edge).
  */
 html,
 body {
 	/* biome-ignore lint/suspicious/useBaseline: WebView2 and WebKitGTK both have it; it only undoes the site's stable gutter */
 	scrollbar-gutter: auto;
-	background: var(--sidebar);
+	background: var(--background);
 }
 
 html,
@@ -131,15 +133,6 @@ textarea,
 	transform: translateY(1px);
 }
 
-/*
- * The window frame: the whole window is the sidebar colour (the Windows 11
- * caption is tinted the same, src-tauri/src/window_chrome.rs) and the page
- * sits on it as an inset panel, so the caption strip reads as part of the app.
- */
-.ln-main {
-	border-radius: 1rem;
-}
-
 /* Windows-style caption buttons (components/title-bar.tsx). */
 .ln-caption-btn {
 	display: inline-flex;
@@ -150,7 +143,7 @@ textarea,
 	transition: background-color 120ms linear;
 }
 .ln-caption-btn:hover {
-	background: var(--sidebar-accent);
+	background: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 .ln-caption-btn:active {
 	opacity: 0.8;

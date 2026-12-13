@@ -1,5 +1,5 @@
 // Keeps the window frame in the app's colours (src-tauri/src/window_chrome.rs):
-// on Windows 11 DWM paints the native caption in the sidebar colour, so the
+// on Windows 11 DWM paints the native caption in the page colour, so the
 // minimise/maximise/close strip reads as part of the app; on Windows 10 the UI
 // draws its own caption (components/title-bar.tsx).
 import { useQuery } from "@tanstack/react-query";
@@ -50,7 +50,7 @@ export function useCaptionMode(): CaptionMode {
 export function useWindowChromeSync() {
 	const { resolvedTheme, theme } = useTheme();
 	useEffect(() => {
-		const caption = cssColorHex("--sidebar");
+		const caption = cssColorHex("--background");
 		if (!caption) {
 			return;
 		}

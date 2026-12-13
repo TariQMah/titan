@@ -183,7 +183,7 @@ export function App() {
 
 	return (
 		<div
-			className="bg-sidebar text-foreground flex h-full flex-col"
+			className="bg-background text-foreground flex h-full flex-col"
 			data-caption={caption}
 		>
 			<div className="flex min-h-0 flex-1">
@@ -212,8 +212,8 @@ export function App() {
 								className={cn(
 									"ln-nav-row flex h-10 items-center gap-3 rounded-full px-4 text-left text-[15px] transition-colors",
 									page === item.id
-										? "bg-sidebar-accent text-foreground font-semibold"
-										: "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+										? "bg-foreground/[0.06] text-foreground font-semibold"
+										: "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
 								)}
 								key={item.id}
 								onClick={() => go(item.id)}
@@ -276,11 +276,11 @@ export function App() {
 				>
 					{caption === "custom" ? <TitleBar /> : null}
 					{caption === "overlay" ? (
-						// macOS: the strip above the panel moves the window, like
+						// macOS: the strip above the page moves the window, like
 						// the title bar the overlay replaces.
 						<div className="h-8 shrink-0" data-tauri-drag-region />
 					) : null}
-					<main className="ln-main bg-background mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+					<main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 						{page === "content" && <ContentPage />}
 						{page === "custom" && <CustomPage />}
 						{page === "servers" && <ServersPage />}

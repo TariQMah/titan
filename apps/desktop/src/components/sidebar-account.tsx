@@ -73,7 +73,7 @@ export function SidebarAccount({
 	const avatar = shownImage(me.user.image);
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger className="hover:bg-sidebar-accent/60 data-popup-open:bg-sidebar-accent flex h-11 w-full items-center gap-2.5 rounded-full px-1.5 text-left transition-colors">
+			<DropdownMenuTrigger className="hover:bg-foreground/[0.04] data-popup-open:bg-foreground/[0.06] flex h-11 w-full items-center gap-2.5 rounded-full px-1.5 text-left transition-colors">
 				{/* The name is the visible label (axe label-content-name-mismatch);
 				    the initial in the avatar would only repeat it. */}
 				<Avatar aria-hidden className="size-8">
