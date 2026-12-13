@@ -168,3 +168,27 @@ server lacks (`tf2items_giveweapon`, `TF2_DrivableVehicles`, `mostactive`, `wedd
 
 `setup.sh --ref <older sha>` installs an older commit. The previous plugin build stays in
 `/srv/titan/build.old` until the next run.
+
+## Plugin updates without a restart (plugins.titan.tf)
+
+A build host publishes compiled `.smx` files; each server pulls them and stages them for the next map
+change. Nothing changes the map, reloads plugins or restarts the server: SourceMod reloads a plugin whose
+file changed when the map changes. For a change to `titan-api.smx` (other plugins depend on it) a
+restart is still the safe way.
+
+- Publish (build host, key in `/srv/pool/secrets/r2-plugin-builds`, write access to the
+  `titan-plugin-builds` bucket only): `python3 game/scripts/plugin-upload.py --target titan --version <sha> out/*.smx`.
+  It uploads the files, then `plugins/<target>/manifest.json` (name, sha256, size per file).
+  `--list` shows earlier manifests; `--restore <stamp>` makes one live again.
+- Serve: Worker `titan-plugin-builds` at `https://plugins.titan.tf`, GET/HEAD only, answers only the
+  game server IPs listed in its code; files are cached at the edge, the manifest never is.
+- Pull (server, as `tf2`): `plugin-pull.py --target titan --plugins-dir <tf>/addons/sourcemod/plugins`
+  downloads only changed files, checks size and sha256, swaps them in by rename and keeps the previous
+  files in `<tf>/addons/sourcemod/plugin-pull-backup/<time>/` (last 5). `--dry-run`, `--status`,
+  `--rollback` (puts back the files the last pull replaced). It never deletes a plugin.
+- Install (timer OFF): `sudo sh game/server/plugin-pull-install.sh <instance> <target> <plugins dir>`.
+  Turn on with `sudo systemctl enable --now plugin-pull@<instance>.timer` (every 5 min), off with
+  `disable --now`. Logs: `journalctl -u plugin-pull@<instance>`.
+
+`setup.sh` still moves any `.smx` that is not in `TITAN_PLUGINS`/`TITAN_SM_STOCK` to `plugins/disabled`,
+so publish only plugins the server's settings list, or a later setup.sh run turns them off.

@@ -59,7 +59,7 @@ export async function rotateServerToken(
 }
 
 const SERVER_TOKEN_FIELDS =
-	"address alias apiKeyHash previousKeyExpiresAt countryId flagId region nodeId legacyId tags trust capabilities budgets devSteamIds suspendedAt suspendReason";
+	"address alias apiKeyHash previousKeyExpiresAt countryId flagId region nodeId legacyId locked tags trust capabilities budgets devSteamIds suspendedAt suspendReason";
 
 const tokenShapeOk = (token: string): boolean =>
 	Boolean(token) && token.length >= 16 && token.length <= 200;

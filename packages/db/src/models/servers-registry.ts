@@ -22,6 +22,52 @@ export const GAME_SERVER_REGIONS = [
 ] as const;
 export type GameServerRegion = (typeof GAME_SERVER_REGIONS)[number];
 
+const IPV4_RE = /^(?<a>\d{1,3})\.(?<b>\d{1,3})\.(?<c>\d{1,3})\.(?<d>\d{1,3})$/u;
+const PORT_RE = /:\d{1,5}$/u;
+
+/** Whether a `host:port` only this network reaches: loopback, RFC 1918, CGNAT, link-local or `localhost`. */
+export function isPrivateServerAddress(address: string): boolean {
+	const host = address.trim().replace(PORT_RE, "").toLowerCase();
+	if (host === "localhost") {
+		return true;
+	}
+	const octets = IPV4_RE.exec(host)?.slice(1).map(Number);
+	if (!octets || octets.some((o) => o > 255)) {
+		return false;
+	}
+	const [a, b] = octets as [number, number];
+	return (
+		a === 10 ||
+		a === 127 ||
+		(a === 172 && b >= 16 && b <= 31) ||
+		(a === 192 && b === 168) ||
+		(a === 100 && b >= 64 && b <= 127) ||
+		(a === 169 && b === 254)
+	);
+}
+
+/**
+ * Why a server may not be on `dev` trust, or null. A dev server serves only the
+ * SteamIDs on its dev list and refuses everyone else, so it must not be open to
+ * the public: it needs a private address, or `locked` (join password, staff
+ * only). A public dev server refuses and kicks every normal player; that
+ * happened on 13 Dec 2026 to a test box that became the public server.
+ */
+export function devTrustProblem(server: {
+	address?: string | null;
+	locked?: boolean | null;
+	trust?: string | null;
+}): string | null {
+	if (
+		server.trust !== "dev" ||
+		server.locked === true ||
+		isPrivateServerAddress(server.address ?? "")
+	) {
+		return null;
+	}
+	return `A dev-trust server serves only its dev list, so ${server.address || "it"} must not be open to the public: mark it locked (join password) or use a private address, or give it community or official trust.`;
+}
+
 /* -------------------------------------------------------------------------- */
 /* GameServer — legacy `heartbeat_nodes` (server registry).                    */
 /* -------------------------------------------------------------------------- */
@@ -89,7 +135,7 @@ const gameServerSchema = new Schema(
 		suspendedAt: { default: null, type: Date },
 		suspendReason: { default: "", type: String },
 		tags: { default: [], type: [String] }, // tags (csv → array: new, highperformance, machineattacks, mvm, afk)
-		/** Game API v1 trust tier (§9.2): official | community | dev. New registrations are community. */
+		/** Game API v1 trust tier (§9.2): official | community | dev. New registrations are community; dev only when private or locked (devTrustProblem). */
 		trust: {
 			default: "community",
 			enum: ["official", "community", "dev"],
@@ -117,6 +163,15 @@ gameServerSchema.index(
 	}
 );
 gameServerSchema.index({ enabled: 1, region: 1 });
+// "validate" runs for save(), create() and insertMany(), so scripts cannot
+// create a public dev server either. Update queries skip it: the admin routes
+// check devTrustProblem before they update.
+gameServerSchema.pre("validate", function refusePublicDevTrust() {
+	const problem = devTrustProblem(this);
+	if (problem) {
+		this.invalidate("trust", problem);
+	}
+});
 
 export const GameServerModel = defineModel("GameServer", gameServerSchema);
 export type GameServer = InferSchemaType<typeof gameServerSchema>;
