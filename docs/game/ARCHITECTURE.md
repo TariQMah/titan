@@ -1211,11 +1211,11 @@ is on that server. The server therefore bounds what each token can do.
   `creditsSpentCents`; consumed, used, sold and deleted items as `itemsDestroyed`).
   Game-originated player-to-player flows (duels, bounties) are additionally capped per
   player (1 000 000 cents lost per UTC day) and per pair (20 settled duels per day):
-  official: 2 000 000 cents out/h, 500 000 cents player-to-player/h, 60 new users/h;
+  official: 2 000 000 cents out/h, 250 000 000 cents spent/h, 500 000 cents player-to-player/h, 60 new users/h;
   community: 200 000 / 0 / 10. Before applying a value-moving event, the current hour is
   read; breaching a value budget **suspends the token** (`GameServer.suspendedAt`,
   `suspendReason`), every later request gets 403 `SUSPENDED`, and admins are alerted
-  (Discord + notification). Unsuspending is a manual admin action. `newUsers` is not a value
+  (Discord + notification). Unsuspending is a manual admin action. One event that is larger than a whole hourly limit by itself (a priced item above the cap) is rejected `BUDGET_EXCEEDED` and alerted, without suspending. `newUsers` is not a value
   flow: a breach rejects that `session.start` with `BUDGET_EXCEEDED` and raises one
   `budgetExceeded` alert per hour, without suspending (a busy community server keeps running
   for players who already have an account). A limit of **0 forbids** the flow (or new users)
