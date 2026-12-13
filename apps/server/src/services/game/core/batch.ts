@@ -22,6 +22,7 @@ import {
 import { flushBatchRevs } from "./after-commit";
 import { applyEvent } from "./apply";
 import type { BatchState } from "./batch-state";
+import { countDevRefusedStarts, flagDevServerStrangers } from "./dev-guard";
 import { formatIssues } from "./event-checks";
 import { storeInvalidEnvelope } from "./event-rows";
 import { bindInstall, raiseSeqFloor } from "./install";
@@ -413,6 +414,12 @@ async function applyBatch(
 		flushBatchRevs(b).catch((err: unknown) =>
 			b.log("[game] rev bump failed", err)
 		),
+		flagDevServerStrangers(
+			server,
+			countDevRefusedStarts(raw, results),
+			receivedAt,
+			b.log
+		).catch((err: unknown) => b.log("[game] dev server alert failed", err)),
 	]);
 	let stored = 0;
 	raw.forEach((event, index) => {
