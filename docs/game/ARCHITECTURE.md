@@ -983,20 +983,16 @@ sections). Headers: `If-None-Match`.
   **Loaders must be deterministic**: the same stored state produces the same bytes. Random
   choices are persisted (e.g. `GameLoadoutRoll` for random-from-favourites slots) and only
   change through an event.
-- The route loads every requested section in parallel with a 2 s timeout each. A failing
-  section returns `{ "error": "UNAVAILABLE" }` for that section only. The plugin **never**
-  overwrites a good cached section with an error stub; it keeps the cached copy and retries
-  that section on the next rev poll.
+- The route loads every requested section in parallel with a 2 s timeout each; a failing one
+  is `{ "error": "UNAVAILABLE" }`. The plugin **never** overwrites a good cached section with
+  an error stub; it keeps the cached copy and retries that section on the next rev poll.
 - **Visibility.** Sections marked `private` (`wallet`, `inventory`, `settings`, `roles`,
   `bans`, `quests`, `challenges`, `contracts`, `bounty`) are returned only to servers that
   may read private data (official, or with the `value` capability — never community, whose
   presence is only self-reported) and only when the player has an open session on the
   calling server (or ended < 10 min ago). Before that they are `{ "error": "NOT_PRESENT" }`
   stubs and the response has **no ETag**; the plugin refetches the full snapshot once the
-  player's `session.start` is applied. On a `dev` server a player outside `devSteamIds`
-  gets `{ "error": "DEV_SERVER_RESTRICTED" }` stubs instead (also when they have no profile
-  yet, instead of a 404), so the plugin can refuse the join as "staff test server" rather
-  than treat it as a missing answer. Public sections (`profile`, `social`, `loadout`,
+  player's `session.start` is applied. Public sections (`profile`, `social`, `loadout`,
   `cosmetics`, `plus`, `stats`, `battlepass`, `dodgeball`) are always available.
   `GET /players/:id/inventory*` and `/networth` follow the private rule (403
   `FORBIDDEN_CAPABILITY` / `NOT_PRESENT`). The Steam trade-offer URL is never in a section
@@ -1096,7 +1092,7 @@ served while degraded; `get:*` rows are purged after 24 h or beyond 2 000 rows.
 | Player joins, API down, cache exists | Load from cache (`fromCache=true`). HUD, cosmetics, settings and roles work. Pending counters keep accumulating. |
 | Player joins, API down, no cache | Defaults (level from 0, no cosmetics, no roles). Progress counters still recorded. Shop, casino, consumables and contracts show "Service temporarily unavailable". |
 | Admin flags while degraded | `titan-admin`'s `OnClientPreAdminCheck` waits ≤ 3 s, then uses the cached `roles` section if `fetched_at` is < 24 h old, else no flags. |
-| Bans while degraded | A known ban is enforced: from the live `bans` section or the copy cached from an earlier snapshot. A player **without** a ban answer (section missing, or an error stub such as `NOT_PRESENT`/`UNAVAILABLE`) joins: `titan-admin` logs `banCheckSkipped` with the reason (server log + `admin.log {kind:"banCheckSkipped", message: reason}`) and refetches `bans` for that player with backoff (15 s, doubling, 5 tries); a ban that arrives later kicks. (Changed 13 Dec 2026 from fail closed, which kicked every player of a dev-trust server whose API answers were all `NOT_PRESENT`.) The one refusal is `DEV_SERVER_RESTRICTED`: "This is a staff test server". The admin check waits up to 3 s for the `roles` and `bans` sections (10 s while the API is online), less when the API refused the player. Without titan-api loaded players join and the skip is in the error log. |
+| Bans while degraded | A known ban is enforced: from the live `bans` section or the copy cached from an earlier snapshot. A player **without** a ban answer (section missing, or an error stub such as `NOT_PRESENT`/`UNAVAILABLE`) joins: `titan-admin` logs `banCheckSkipped` with the reason (API unreachable, refused, section missing, stub error) in the server log and as `admin.log {kind:"banCheckSkipped", message: reason}`, which opens or bumps the server's `banCheckSkipped` alert (staff game API page; a new one also goes to the staff Discord webhook), and refetches `bans` for that player with backoff (15 s, doubling, 5 tries); a ban that arrives later kicks. (Changed 13 Dec 2026 from fail closed, which kicked every player of a dev-trust server whose API answers were all `NOT_PRESENT`.) The one refusal is `DEV_SERVER_RESTRICTED`: "This is a staff test server". The admin check waits up to 3 s for the `roles` and `bans` sections (10 s while the API is online), less when the API refused the player. Without titan-api loaded players join and the skip is in the error log. |
 | First boot, API down, empty `kv` | `configs/titan/bootstrap.default.json` provides content/precache list, welcome and commands. |
 | Section `UNAVAILABLE` | Cached section kept; never overwritten by the error stub. |
 | `titan-api` reloaded | Dependent plugins are evicted by SourceMod (required dependency) while it is absent and must be reloaded after it (`sm plugins unload_all; sm plugins refresh` or a restart); per-client state is rebuilt on their late load (§4.6). A `titan-api` that fails to start leaves every dependent errored. |
@@ -1171,8 +1167,7 @@ match literally; this was verified. The slash aliases exist for clients that per
   is https, unless `GAME_API_ALLOW_HTTP=true` (env; dev/test only). Every `GAME_*`
   variable is declared in `apps/server/.env.schema` and read through `ENV`.
 - **OpenAPI.** The routes are listed in `/api/openapi.json` (tag `game`, security scheme
-  `gameServer` = Bearer server token; staff pages `session`); the foundation routes carry
-  `describe()` summaries.
+  `gameServer` = Bearer server token; staff pages `session`), with `describe()` summaries.
 - **Body limit.** `hono/body-limit` is mounted on `/api/game/v1/*` **before** any JSON
   parsing: 256 KB for `/events:batch`, 64 KB for everything else (the app-wide
   `BODY_LIMITS` entry for `/api/game` is 1 MiB).
@@ -1203,11 +1198,9 @@ is on that server. The server therefore bounds what each token can do.
   A type outside the server's capabilities is `rejected FORBIDDEN_TYPE`; an endpoint outside
   them returns 403.
 - **`dev` servers** additionally accept only SteamIDs listed in `GameServer.devSteamIds`, so a
-  dev box cannot touch real players' economies. Every refused `session.start`
-  (`DEV_STEAMID_NOT_ALLOWED`) counts into an open `devServerPublic` alert of that server
-  (`data.refusedStarts`, shown with the other alerts on the staff game API page): a dev
-  server that real players join is most likely public by mistake. Changing the server's
-  trust away from `dev` (`POST /admin/servers/:id/trust`) resolves it.
+  dev box cannot touch real players' economies; other players get `DEV_SERVER_RESTRICTED`
+  private-section stubs (even without a profile) and each refused `session.start` counts into
+  a `devServerPublic` alert (staff game API page), resolved by setting the trust off `dev`.
 - **Value-flow budgets** — `GameServer.budgets` (defaults per tier), counted per server and
   hour in `GameServerBudget { serverId, hour, creditsOutCents, gemsOut, itemsOut,
   p2pTransfersCents, newUsers, levelUps, luckycoinsOut, tokensOut, xpOut, battlepassXpOut,
