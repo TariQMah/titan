@@ -3,23 +3,23 @@
   "artifacts": {
     "compiler": {
       "description": "SourceMod 1.12 (spcomp64 + includes) used by game/scripts/compile.sh in CI",
-      "version": "1.12.0-git7255",
-      "file": "sourcemod-1.12.0-git7255-linux.tar.gz",
-      "sha256": "02be752ddc25d344a379800df9395a2847ab85b71acea9167fdca8163010d5b9",
+      "version": "1.12.0-git7265",
+      "file": "sourcemod-1.12.0-git7265-linux.tar.gz",
+      "sha256": "10e91e2baf0417eb8ee1d2a378f2fc7e4375741fb823773f89f80ce85b277e49",
       "urls": [
-        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7255-linux.tar.gz",
-        "https://github.com/titantf/hype/releases/download/game-vendor/sourcemod-1.12.0-git7255-linux.tar.gz"
+        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7265-linux.tar.gz",
+        "https://github.com/titantf/hype/releases/download/game-vendor/sourcemod-1.12.0-git7265-linux.tar.gz"
       ],
       "license": "GPL-3.0-only (SourceMod), https://www.sourcemod.net/license.php"
     },
     "sourcemod": {
       "description": "SourceMod runtime installed on the game servers (addons/sourcemod/bin, extensions, its own gamedata, which must match the build) plus the stock adminmenu plugin (spec.smx requires its library) with its translations; `defaults` are copied only when the server has none",
-      "version": "1.12.0-git7255",
-      "file": "sourcemod-1.12.0-git7255-linux.tar.gz",
-      "sha256": "02be752ddc25d344a379800df9395a2847ab85b71acea9167fdca8163010d5b9",
+      "version": "1.12.0-git7265",
+      "file": "sourcemod-1.12.0-git7265-linux.tar.gz",
+      "sha256": "10e91e2baf0417eb8ee1d2a378f2fc7e4375741fb823773f89f80ce85b277e49",
       "urls": [
-        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7255-linux.tar.gz",
-        "https://github.com/titantf/hype/releases/download/game-vendor/sourcemod-1.12.0-git7255-linux.tar.gz"
+        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7265-linux.tar.gz",
+        "https://github.com/titantf/hype/releases/download/game-vendor/sourcemod-1.12.0-git7265-linux.tar.gz"
       ],
       "install": [
         "addons/sourcemod/bin",

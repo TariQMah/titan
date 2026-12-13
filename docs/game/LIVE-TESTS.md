@@ -23,7 +23,7 @@ Exit code 0 means every check passed. Exit code 1 means a check failed, a suite 
 
 | Suite | What it checks |
 | --- | --- |
-| boot | Every extension loads; every plugin of `game/plugins.txt` is loaded and running |
+| boot | Every extension loads; no gamedata signature fails (`Sigscan for ... failed` in the console or SourceMod error log: SourceMod's own gamedata must match the pinned build); every plugin of `game/plugins.txt` is loaded and running |
 | api | titan-api goes Online against the local API, the clock syncs, heartbeat events reach the database as applied, a heartbeat ping with the current map and the SourceMod and plugin versions is stored, the outbox drains, no dead letters, no rejected or expired events |
 | arcade | The casino gate (`include/titan/arcade.inc`): its decision for each `arcade` section the API can send (no linked answer or under 18, 18+, API down, flag off, not in game, unknown), the refusal line and its length; then every gated casino, coinflip, bounty, chest, farm, lottery and giveaway command run by a bot with the gate forced (test build only, `titan_livetest_arcade`): flag off returns `Plugin_Continue` (no such command), refused answers with the line, 18+ passes |
 | taunts | One bot of each of the 9 classes; every `!taunt` menu entry plays on every class that can use it |
@@ -84,3 +84,13 @@ Release builds never define `TITAN_LIVETEST`, so test code never ships.
 - Test bots are added with `noquota`, or TF2's bot quota manager kicks them again within a second.
 - titan-livetest turns off `tf_bot_reevaluate_class_in_spawnroom` (a cheat cvar, so server.cfg cannot), and server.cfg sets `tf_bot_keep_class_after_death 1`, so each bot keeps its class.
 - Partner taunts (High Five, Rock Paper Scissors and the like) need open space in front. The taunt suite turns a bot through four directions, then moves it to the spot where another class last played a taunt and tries again, up to three spots, before it counts a taunt as failed.
+
+## Soak (throwaway server, before anything goes live)
+
+Rule since 13 Dec 2026: no add-on or SourceMod change goes live before it ran at least 1 hour with bots and 0 crashes on a throwaway test server. The live suites above check behaviour; the soak checks that the server stays up under load. `game/tests/soak/` holds both halves:
+
+- `titan-soak.sp`: a test-only plugin (not in `game/plugins.txt`, not picked up by the live harness, which installs only `game/tests/*.sp`). It fills the server with TF bots, forces a share to Engineer (`titan_soak_engineer_pct`, default 50) and puts bots on every ready teleporter entrance every 5 s, so `CObjectTeleporter::PlayerCanBeTeleported` and SourceMod's teleporter detour run (it listens to `TF2_OnPlayerTeleport`, which is what installs the detour). It also makes bots switch weapons every 3 s, rolls RTD on a random bot every 20 s when RTD is loaded (`sm_forcertd`), and changes map every 10 min through `titan_soak_maps` (default starts with `cp_orange_plaza`, matched as a prefix). Every minute it prints and logs a `[soak] ...` line with uptime and counters. Settings: `cfg/sourcemod/titan-soak.cfg`.
+- `soak.sh`: counts crashes and uptime and ends with `SOAK_RESULT PASS|FAIL minutes=... crashes=...`. `soak.sh --unit titan-tf2 --minutes 60` watches a server installed by `game/server/setup.sh` (automatic restarts, crash lines in its journal, kernel segfault lines; read-only). `soak.sh --srcds <dir> --minutes 20` runs `srcds_linux` itself and starts it again after each crash (pool VMs, containers).
+
+Compile the plugin with the pinned compiler (`spcomp64 game/tests/soak/titan-soak.sp -i<sourcemod include> -E -O2 -o titan-soak.smx`), put `titan-soak.smx` in `addons/sourcemod/plugins/` of the throwaway server, restart it, then run `soak.sh`. Local bots only and nothing on any client, so nothing can trip VAC. Run each change on its own and then combined with whatever ships with it.
+

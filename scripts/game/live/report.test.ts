@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
 	failedExtensions,
+	failedSigscans,
 	parseErrorLog,
 	parseTestLines,
 	suiteProblems,
@@ -109,5 +110,21 @@ describe("failedExtensions", () => {
 			'[02] <FAILED> file "dhooks.ext.dll": not found',
 			'[03] <NO FILE> "steamtools.ext"',
 		]);
+	});
+});
+
+describe("failedSigscans", () => {
+	test("lists each failed signature once, with its extension", () => {
+		const log = [
+			"L 12/13/2026 - 08:16:40: [SM] Exception reported: [SDKTOOLS] Sigscan for FireOutput failed",
+			"L 12/13/2026 - 08:27:49: [TF2] Sigscan for CanPlayerBeTeleported failed",
+			"L 12/13/2026 - 08:27:49: [TF2] Sigscan for CanPlayerBeTeleported failed",
+			"L 12/13/2026 - 08:27:50: [SM] Loaded plugin titan-law.smx",
+		].join("\r\n");
+		expect(failedSigscans(log)).toEqual([
+			"SDKTOOLS FireOutput",
+			"TF2 CanPlayerBeTeleported",
+		]);
+		expect(failedSigscans("[SM] nothing failed here")).toEqual([]);
 	});
 });

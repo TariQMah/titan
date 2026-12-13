@@ -27,10 +27,30 @@ its library) with `adminmenu.phrases.txt` / `common.phrases.txt`, and copies
 
 | Artifact | Version | Notes |
 | --- | --- | --- |
-| `sourcemod` | 1.12.0-git7255 | What the servers run: the same build as the compiler, because SourceMod 1.11 refuses plugins compiled by 1.12 (found by the live tests, `docs/game/LIVE-TESTS.md`). Its stock gamedata comes with it and is no longer kept in `game/tf`. Plus the stock `adminmenu` plugin. |
+| `sourcemod` | 1.12.0-git7265 | What the servers run: the same build as the compiler, because SourceMod 1.11 refuses plugins compiled by 1.12 (found by the live tests, `docs/game/LIVE-TESTS.md`). Its stock gamedata comes with it and is no longer kept in `game/tf`. 7265 (was 7255): its TF2 extension calls `CObjectTeleporter::PlayerCanBeTeleported` with stack arguments, matching current TF2 and its own `sm-tf2.games.txt` (upstream #2621); 7255's detour expects the old `regparm` clone and crashed 32-bit servers once the gamedata updater gave it the new signature (13 Dec 2026). It also carries the new Windows `FireOutput` signature. Plus the stock `adminmenu` plugin. |
 | `metamod` | 2.0.0-git1286 | Byte-identical to the committed `addons/metamod/bin`. |
 | `ripext` | 1.3.2 | REST in Pawn (titan-api's HTTP client), x86 + x64. 1.3.2 sends request bodies with a Content-Length; 1.3.1's chunked bodies broke on Windows. |
-| `compiler` | 1.12.0-git7255 | For `game/scripts/compile.sh` in CI and the live tests. |
+| `compiler` | 1.12.0-git7265 | For `game/scripts/compile.sh` in CI and the live tests. |
+
+**Gamedata auto-update stays off.** SourceMod's own updater (`DisableAutoUpdate`
+in `configs/core.cfg`, `"no"` in the stock file) replaces gamedata at every
+start with upstream's newest, which is written for the newest SourceMod build,
+not the pinned one. On 13 Dec 2026 it gave the HK x1000 server (git7255) the
+git7265 `sm-tf2.games.txt`; the 7255 teleporter detour then crashed the game
+whenever a player touched a teleporter. The repo `core.cfg` ships `"yes"`,
+`game/server/setup.sh` forces `"yes"` on the server on every run (its stock
+copy is installed only when missing), and `check:hygiene` fails if either
+changes. To take a gamedata fix, bump the pin: `vendor.sh install` then
+installs the gamedata that ships with that build.
+
+**Installing over a running server.** `vendor.sh install` writes only files
+that differ from the pinned build, each through a temp file renamed over the
+target: a running server keeps the old file mapped, the next start loads the
+new one (rewriting a loaded `.so` in place crashed the 64-bit server, 12 and
+13 Dec 2026). `vendor.sh check <tf-dir>` exits 3 and lists the files when the
+runtime differs; `setup.sh` uses it to stop the game before a runtime change
+(nobody on, or `--restart`) or to leave the change pending (`--no-restart`,
+or players on).
 
 **Required dependencies stay inside this runtime.** A plugin that includes
 an extension or library include with `REQUIRE_EXTENSIONS` / `REQUIRE_PLUGIN`

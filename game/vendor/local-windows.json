@@ -3,21 +3,21 @@
   "artifacts": {
     "compiler": {
       "lock": "compiler",
-      "version": "1.12.0-git7255",
-      "file": "sourcemod-1.12.0-git7255-windows.zip",
-      "sha256": "9b8d049fee41ce8664d4aac3ed445c8fc6eef31d04c53277c1b4a5ed08ca5547",
+      "version": "1.12.0-git7265",
+      "file": "sourcemod-1.12.0-git7265-windows.zip",
+      "sha256": "63dbf5da2557c10b3986791fd29e5b95e9282777837769ef29378bb0e1fc7784",
       "urls": [
-        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7255-windows.zip"
+        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7265-windows.zip"
       ],
       "license": "GPL-3.0-only (SourceMod), https://www.sourcemod.net/license.php"
     },
     "sourcemod": {
       "lock": "sourcemod",
-      "version": "1.12.0-git7255",
-      "file": "sourcemod-1.12.0-git7255-windows.zip",
-      "sha256": "9b8d049fee41ce8664d4aac3ed445c8fc6eef31d04c53277c1b4a5ed08ca5547",
+      "version": "1.12.0-git7265",
+      "file": "sourcemod-1.12.0-git7265-windows.zip",
+      "sha256": "63dbf5da2557c10b3986791fd29e5b95e9282777837769ef29378bb0e1fc7784",
       "urls": [
-        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7255-windows.zip"
+        "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7265-windows.zip"
       ],
       "license": "GPL-3.0-only (SourceMod), https://www.sourcemod.net/license.php"
     },
