@@ -5,12 +5,19 @@
 // that may read them (`privateReadsAllowed`, never community) while the player
 // has an open session on the calling server (or ended < 10 min ago); before
 // that they are `{ error: "NOT_PRESENT" }` (no ETag, never cached), so a
-// snapshot fetched before `session.start` applied is refetched.
+// snapshot fetched before `session.start` applied is refetched. A `dev`
+// server never serves players outside its dev list: their private sections
+// are `{ error: "DEV_SERVER_RESTRICTED" }` (also without a profile), so the
+// plugin can tell "not allowed here" from "no answer".
 
 import { createHash } from "node:crypto";
 import { DomainError } from "@hype/contracts/errors";
 import type { FlatValues, SnapshotResponse } from "@hype/game-contract";
-import { LIMITS, SECTION_ERROR } from "@hype/game-contract";
+import {
+	DEV_RESTRICTED_ERROR,
+	LIMITS,
+	SECTION_ERROR,
+} from "@hype/game-contract";
 
 import { flatValue } from "./hot-values";
 import { logGameError } from "./log";
@@ -19,6 +26,7 @@ import { presentOnServer, privateReadsAllowed } from "./presence";
 import type { RegisteredSection } from "./registry";
 import { getSnapshotSection, registeredSnapshotSections } from "./registry";
 import { getRevs, ZERO_REV } from "./revs";
+import { steamIdAllowed } from "./trust";
 import type { GameServerCtx, ObjectId } from "./types";
 
 /** Flatten a section body into dot paths with string values (`wallet.credits` → "125"). */
@@ -114,7 +122,34 @@ export interface SnapshotResult {
 	etag: string | null;
 }
 
-/** `null` when the player has no profile yet (never connected). */
+/** Only the private stubs of a player this dev server does not serve. */
+function restrictedSnapshot(
+	providers: readonly RegisteredSection[],
+	steamId: string,
+	now: Date
+): SnapshotResult {
+	const names = providers
+		.filter((p) => p.visibility === "private")
+		.map((p) => p.name);
+	return {
+		body: {
+			flat: {},
+			revs: Object.fromEntries(names.map((n) => [n, ZERO_REV])),
+			sections: Object.fromEntries(
+				names.map((n) => [n, { error: DEV_RESTRICTED_ERROR }])
+			),
+			serverTime: Math.floor(now.getTime() / 1000),
+			steamId,
+			userId: null,
+		},
+		etag: null,
+	};
+}
+
+/**
+ * `null` when the player has no profile yet (never connected), unless this
+ * is a dev server that does not serve them (restricted stubs instead).
+ */
 export async function buildSnapshot(
 	server: GameServerCtx,
 	steamId: string,
@@ -139,6 +174,7 @@ export async function buildSnapshot(
 		providers = registeredSnapshotSections();
 	}
 	const canPrivate = privateReadsAllowed(server);
+	const restricted = !steamIdAllowed(server, steamId);
 	// Profile, presence and revs do not depend on each other: one round trip.
 	// Revs are still read before any section loads, so a section changed while
 	// it loads carries an older rev and is refetched (never stale content under
@@ -151,11 +187,11 @@ export async function buildSnapshot(
 		getRevs([steamId]),
 	]);
 	if (!profile) {
-		return null;
+		return restricted ? restrictedSnapshot(providers, steamId, now) : null;
 	}
 	const present = canPrivate && presentIds.has(steamId);
 	const visible = providers.filter(
-		(p) => p.visibility === "public" || canPrivate
+		(p) => p.visibility === "public" || canPrivate || restricted
 	);
 	const stored = revsBySteamId[steamId] ?? {};
 	const ctx = {
@@ -166,9 +202,10 @@ export async function buildSnapshot(
 	let failed = false;
 	const loaded = await Promise.all(
 		visible.map(async (p) => {
-			if (p.visibility === "private" && !present) {
+			if (p.visibility === "private" && (restricted || !present)) {
 				failed = true;
-				return [p.name, { error: NOT_PRESENT_ERROR }] as const;
+				const error = restricted ? DEV_RESTRICTED_ERROR : NOT_PRESENT_ERROR;
+				return [p.name, { error }] as const;
 			}
 			try {
 				const raw = await withTimeout(p.load(ctx), LIMITS.sectionTimeoutMs);

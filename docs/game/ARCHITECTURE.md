@@ -993,7 +993,10 @@ sections). Headers: `If-None-Match`.
   presence is only self-reported) and only when the player has an open session on the
   calling server (or ended < 10 min ago). Before that they are `{ "error": "NOT_PRESENT" }`
   stubs and the response has **no ETag**; the plugin refetches the full snapshot once the
-  player's `session.start` is applied. Public sections (`profile`, `social`, `loadout`,
+  player's `session.start` is applied. On a `dev` server a player outside `devSteamIds`
+  gets `{ "error": "DEV_SERVER_RESTRICTED" }` stubs instead (also when they have no profile
+  yet, instead of a 404), so the plugin can refuse the join as "staff test server" rather
+  than treat it as a missing answer. Public sections (`profile`, `social`, `loadout`,
   `cosmetics`, `plus`, `stats`, `battlepass`, `dodgeball`) are always available.
   `GET /players/:id/inventory*` and `/networth` follow the private rule (403
   `FORBIDDEN_CAPABILITY` / `NOT_PRESENT`). The Steam trade-offer URL is never in a section
