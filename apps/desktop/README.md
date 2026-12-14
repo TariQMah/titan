@@ -78,10 +78,37 @@ bun run tauri build --no-bundle  # binary only
 | Linux | `deb/`, `rpm/`, `appimage/` |
 
 CI: `.github/workflows/desktop-check.yml` (called by `ci.yml` on every PR
-touching the app) runs clippy and `cargo test` on Linux, Windows and macOS plus
-the UI e2e; `.github/workflows/desktop.yml` reruns it and builds all
-three on tags `desktop-v*` with `tauri-apps/tauri-action` and drafts a GitHub
-release.
+touching the app) runs clippy and `cargo test` on Linux plus the UI e2e;
+`.github/workflows/desktop.yml` reruns it and releases (see Releasing below).
+
+### Releasing
+
+Windows (x64: NSIS installer and MSI) and macOS (Apple Silicon: DMG and updater
+tarball) release from this repository on GitHub-hosted runners, which are free
+for a public repository.
+
+1. Bump `version` in `src-tauri/tauri.conf.json` (and `Cargo.toml`), write
+   `release-notes/<version>.md` (the text of the GitHub release; the run fails
+   if it is missing or empty), merge to `main`.
+2. A repository admin tags that commit: `git tag desktop-v<version> && git push origin desktop-v<version>`.
+   Only admins can create `desktop-v*` tags (tag ruleset), and the `release`
+   environment only accepts those tags.
+3. `desktop.yml` runs the checks, builds both platforms with no secret, then
+   signs and publishes: the GitHub release of the tag, the versioned files under
+   `https://downloads.titan.tf/launcher/releases/<version>/` (write-once), and
+   last `https://downloads.titan.tf/launcher/latest.json`, which installed
+   launchers and https://titan.tf/downloads read. The run checks that the tag is
+   the app version, that the commit is on `main`, that the version is newer than
+   the one live, and that the live feed and every file it points at answer.
+4. A manual run (Actions, Desktop release) builds both platforms and keeps the
+   bundles as workflow artifacts for 7 days, without signing or publishing.
+
+Secrets live only in the `release` environment of this repository:
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the
+updater key, used only by the `sign` job), `R2_ACCESS_KEY_ID` and
+`R2_SECRET_ACCESS_KEY` (a token for the `titan-downloads` bucket only, used
+only by the `publish` job), and the variable `R2_ACCOUNT_ID`. The `build`
+jobs, which run install and build scripts, hold none of them.
 
 ### Code signing
 
@@ -99,24 +126,26 @@ The updater (tauri-plugin-updater) verifies every update with a minisign key.
 
 1. `bun run tauri signer generate -w ~/.tauri/titan-desktop.key`
 2. The public key (contents of the `.pub` file) is `plugins.updater.pubkey`
-   in `tauri.conf.json`, the key tauri-cli signs against. CI secrets:
-   `TAURI_SIGNING_PRIVATE_KEY` (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`); an
-   optional `TITAN_UPDATER_PUBKEY` secret must hold the same key or the build
-   fails.
+   in `tauri.conf.json`, the key tauri-cli signs against. The private key and
+   its password are the `TAURI_SIGNING_PRIVATE_KEY` and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets of the `release` environment.
 3. `desktop.yml` compiles the committed key in as `TITAN_UPDATER_PUBKEY`
    (`option_env!`); a build without it reports "updates are not configured"
    instead of failing. Updates come from the static `latest.json` on the
    downloads origin (`https://downloads.titan.tf/launcher/latest.json`, the
    endpoint in `tauri.conf.json`, written by `scripts/release/desktop-assets.ts`;
    optional `TITAN_UPDATER_ENDPOINT` overrides it, empty = unset).
-4. `tauri.conf.json` turns `bundle.createUpdaterArtifacts` on; the workflow
-   turns it off when no signing key is configured, so unsigned builds still
-   succeed. A local `tauri build` without `TAURI_SIGNING_PRIVATE_KEY` needs
-   `--no-sign` or `--config '{"bundle":{"createUpdaterArtifacts":false}}'`.
+4. `tauri.conf.json` turns `bundle.createUpdaterArtifacts` on; the release
+   builds turn it off and the `sign` job signs the finished installers with the
+   pinned signer in `scripts/release/signer` (own lockfile), then checks each
+   signature against the committed public key. A local `tauri build` without
+   `TAURI_SIGNING_PRIVATE_KEY` needs `--no-sign` or
+   `--config '{"bundle":{"createUpdaterArtifacts":false}}'`.
 5. Minisign covers the artifact, not the `version` in `latest.json`: whoever
    controls the update JSON could offer an *older* signed build as "newer".
    Keep the JSON on the release host (not the web app), and rotate the updater
-   key after shipping a security fix so vulnerable builds stop verifying.
+   key after shipping a security fix so vulnerable builds stop verifying. The
+   release run refuses a version that is not newer than the live one.
 
 ## Architecture
 

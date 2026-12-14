@@ -1,0 +1,5 @@
+env = false
+
+[install]
+# Same supply-chain cooldown as the root bunfig.toml (docs/ops/ci.md).
+minimumReleaseAge = 1209600
