@@ -8,7 +8,8 @@
 // update.sp, seed.sp, news.sp, welcome.sp, titan/command/* (except plus.sp),
 // precache.sp, download.sp, titan/sponsored/*, restart.sp, titan/fix/*,
 // global.sp, the cvar/hostname/tag code of core.sp / titan-core.sp and its
-// team auto-assign, class panel and empty-server reload (join.sp), and the
+// team auto-assign, class panel, join welcome window and empty-server reload
+// (join.sp, pure.sp), and the
 // stock broadcast suppression / custom broadcasts of titan/function/block.sp
 // and broadcast.sp (gameevents.sp).
 //
@@ -36,6 +37,7 @@
 #include <SteamWorks>
 #define REQUIRE_EXTENSIONS
 
+#include "titan-server/pure.sp"
 #include "titan-server/globals.sp"
 #include "titan-server/util.sp"
 #include "titan-server/cvars.sp"
