@@ -128,6 +128,9 @@ jobs:
         working-directory: apps/desktop
         shell: bash
         run: |
+          # Rust writes source paths (panic locations, debug info) into the binary. Remap the runner home
+          # to a fixed name so the shipped app does not carry the runner account path.
+          export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build/home"
           bun run tauri build --bundles app,dmg \
             --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"signingIdentity":"-"}}}' -- --locked
           B=src-tauri/target/release/bundle
