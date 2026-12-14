@@ -30,7 +30,7 @@ Your appeal becomes an **Appeal a Ban** support ticket and staff review it.
 - What happened from your side, in a few clear sentences.
 - Any screenshots or video that show the ban was a mistake.
 
-Related: [What does a website ban do?](/help) · [Bans docs](https://hype-docs.titan.tf/docs/help/bans)
+Related: [What does a website ban do?](/help) · [Bans docs](https://titan.tf/docs/help/bans)
 `,
 		featured: true,
 		legacy: true,
@@ -73,7 +73,7 @@ If you just want some quiet, type \`!hidechat\` to hide other players' chat mess
 
 Use \`/calladmin\` in game to call a moderator, or [report the player](/support/report) with screenshots or video.
 
-Related: [Is a game ban different from a website ban?](/help) · [Commands docs](https://hype-docs.titan.tf/docs/commands)
+Related: [Is a game ban different from a website ban?](/help) · [Commands docs](https://titan.tf/docs/commands)
 `,
 		featured: false,
 		legacy: false,
@@ -115,7 +115,7 @@ A short **gag** from the in-game anti-spam filter only stops you chatting for a 
 
 Only false bans can be appealed. Follow the steps in [How and where can I appeal a ban?](/help).
 
-Related: [What happens when I am banned?](/help) · [Bans docs](https://hype-docs.titan.tf/docs/help/bans)
+Related: [What happens when I am banned?](/help) · [Bans docs](https://titan.tf/docs/help/bans)
 `,
 		featured: false,
 		legacy: false,
@@ -158,7 +158,7 @@ Do not use another account to get around a ban. You are expected to sit out the 
 
 Only false bans can be appealed. See [How and where can I appeal a ban?](/help).
 
-Related: [Bans docs](https://hype-docs.titan.tf/docs/help/bans) · [Rules](/rules)
+Related: [Bans docs](https://titan.tf/docs/help/bans) · [Rules](/rules)
 `,
 		featured: false,
 		legacy: false,

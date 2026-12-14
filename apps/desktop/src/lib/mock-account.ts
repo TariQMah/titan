@@ -59,7 +59,7 @@ const author = (
 	...extra,
 });
 
-// Shaped like the real feed (hype.titan.tf/api/chat, 12 Dec): game-origin
+// Shaped like the real feed (titan.tf/api/chat, 12 Dec): game-origin
 // lines from MvM servers, each with its server and map. Dev and e2e only.
 const ME = author("mockplayer", "76561198000000000", 42, {
 	badge: "plus",
@@ -259,7 +259,7 @@ export function createAccountMock(
 			if (scenarios.has("chat-error")) {
 				throw fail(
 					"NETWORK",
-					"network error: error sending request for url (https://hype.titan.tf/api/chat/channels)"
+					"network error: error sending request for url (https://titan.tf/api/chat/channels)"
 				);
 			}
 			return {
@@ -313,7 +313,7 @@ export function createAccountMock(
 			if (scenarios.has("chat-offline")) {
 				throw fail(
 					"NETWORK",
-					"network error: error sending request for url (https://hype.titan.tf/api/chat/messages)"
+					"network error: error sending request for url (https://titan.tf/api/chat/messages)"
 				);
 			}
 			const fresh = pending.get(channel) ?? [];
@@ -364,7 +364,7 @@ export function createAccountMock(
 				sendFailed = true;
 				throw fail(
 					"NETWORK",
-					"network error: error sending request for url (https://hype.titan.tf/api/chat/messages)"
+					"network error: error sending request for url (https://titan.tf/api/chat/messages)"
 				);
 			}
 			const item = message(channel, ME, clean, 0, "");

@@ -27,11 +27,11 @@ For example, \`!settings\` and \`/settings\` both open your settings menu, but o
 ## Where else to look
 
 - The [Commands](/commands) page on the website is the quickest way to find something.
-- The [commands docs](https://hype-docs.titan.tf/docs/commands) explain the commands in more detail, grouped by topic.
+- The [commands docs](https://titan.tf/docs/commands) explain the commands in more detail, grouped by topic.
 
 Commands are grouped by type, such as **General**, **Items**, **Casino**, **Webpage** and each game mode. Commands of the **Plus** type need [Titan+](/plus).
 
-Related: [In-game settings](https://hype-docs.titan.tf/docs/getting-started/in-game-settings) · [Chat docs](https://hype-docs.titan.tf/docs/community/chat)
+Related: [In-game settings](https://titan.tf/docs/getting-started/in-game-settings) · [Chat docs](https://titan.tf/docs/community/chat)
 `,
 		featured: false,
 		legacy: true,
@@ -73,7 +73,7 @@ Type \`\\##\` followed by eight hex digits in the \`RRGGBBAA\` format. The last 
 
 Please keep colours readable. Chat still has to follow the [Rules](/rules).
 
-Related: [Chat docs](https://hype-docs.titan.tf/docs/community/chat) · [Commands](/commands)
+Related: [Chat docs](https://titan.tf/docs/community/chat) · [Commands](/commands)
 `,
 		featured: false,
 		legacy: true,
@@ -108,7 +108,7 @@ Until you finish setup, you see a **Welcome to the new site** screen at [/setup]
 - Read the [Rules](/rules).
 - Press **Ctrl K** to search for players, servers, items and pages.
 
-Related: [Getting started docs](https://hype-docs.titan.tf/docs/getting-started) · [Commands](/commands)
+Related: [Getting started docs](https://titan.tf/docs/getting-started) · [Commands](/commands)
 `,
 		featured: false,
 		legacy: false,
@@ -149,7 +149,7 @@ Related: [Getting started docs](https://hype-docs.titan.tf/docs/getting-started)
 - The **Titan+** chat prefix needs an active [Titan+](/plus), and staff prefixes need a staff role.
 - The in-game HUD page can also hide your HUD, health, chat or crosshair. Those toggles are not saved to your account.
 
-Related: [In-game settings docs](https://hype-docs.titan.tf/docs/getting-started/in-game-settings) · [Commands](/commands)
+Related: [In-game settings docs](https://titan.tf/docs/getting-started/in-game-settings) · [Commands](/commands)
 `,
 		featured: false,
 		legacy: false,
@@ -192,7 +192,7 @@ Report a player at [Support, Report](/support/report) while signed in. Add their
 
 Staff enforce the rules with bans, mutes and gags. Only bans you believe are mistaken can be appealed. If a ban stops you signing in, the site shows the reason, the end date and an appeal form, and your appeal becomes a support ticket.
 
-Related: [Full rules in the docs](https://hype-docs.titan.tf/docs/rules)
+Related: [Full rules in the docs](https://titan.tf/docs/rules)
 `,
 		featured: false,
 		legacy: true,
@@ -238,7 +238,7 @@ Click your avatar in the top bar and choose **Sign out**.
 
 Your Steam account cannot be unlinked, and we cannot recover a lost or stolen Steam account. Contact Steam Support for that.
 
-Related: [Setting up your profile](/setup) · [Getting started docs](https://hype-docs.titan.tf/docs/getting-started) · Still stuck? [Open a ticket](/tickets/new)
+Related: [Setting up your profile](/setup) · [Getting started docs](https://titan.tf/docs/getting-started) · Still stuck? [Open a ticket](/tickets/new)
 `,
 		featured: true,
 		legacy: false,
@@ -276,7 +276,7 @@ Your Steam account is your Titan account. There is no separate password. Use **S
 
 No. Titan.TF is a community project and is not affiliated with Valve.
 
-Related: [Sign in](/login) · [Rules](/rules) · [Getting started docs](https://hype-docs.titan.tf/docs/getting-started)
+Related: [Sign in](/login) · [Rules](/rules) · [Getting started docs](https://titan.tf/docs/getting-started)
 `,
 		featured: true,
 		legacy: true,

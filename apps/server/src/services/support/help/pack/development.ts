@@ -4,11 +4,11 @@ import type { HelpPackArticle } from "./types";
 export const developmentArticles: HelpPackArticle[] = [
 	{
 		category: "development",
-		content: `Yes. The website, the mobile app and Titan's other tools all use the same REST API under \`/api\`, and many read routes work without signing in. The full reference is at [hype-docs.titan.tf/docs/api](https://hype-docs.titan.tf/docs/api).
+		content: `Yes. The website, the mobile app and Titan's other tools all use the same REST API under \`/api\`, and many read routes work without signing in. The full reference is at [titan.tf/docs/api](https://titan.tf/docs/api).
 
 ## Where to start
 
-- **Reference:** one page per route in the [API docs](https://hype-docs.titan.tf/docs/api), with parameters, responses and example requests.
+- **Reference:** one page per route in the [API docs](https://titan.tf/docs/api), with parameters, responses and example requests.
 - **OpenAPI description:** [/api/openapi.json](/api/openapi.json) (OpenAPI 3.1). It lists every route and shows which ones need sign-in.
 
 ## Public routes you can try

@@ -18,7 +18,7 @@ const LOOPBACK_HTTP = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/u;
 
 /**
  * `configs/titan/api.cfg` in the format of `api.example.cfg`: the game API
- * address of `site` (an origin, for example `https://hype.titan.tf`) and the
+ * address of `site` (an origin, for example `https://titan.tf`) and the
  * server's `gs_` token. Plain http is allowed only for a site on this machine.
  */
 export function renderApiCfg(site: string, token: string): string {

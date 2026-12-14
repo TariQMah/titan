@@ -36,7 +36,7 @@ The safe explodes when the hourly growth takes the pot to $50,000, or when a wro
 
 The code is fixed when the safe appears. Its hash and public seed show under **Round integrity** from the start. After the safe is opened or explodes, check it on the [verify page](/arcade/breakthesafe/fair). Past safes are in the [history](/arcade/breakthesafe/history).
 
-Related: [Lottery](/arcade/lottery), [Break the Safe docs](https://hype-docs.titan.tf/docs/casino/break-the-safe). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Lottery](/arcade/lottery), [Break the Safe docs](https://titan.tf/docs/casino/break-the-safe). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -82,7 +82,7 @@ The winner gets the items from both sides in their inventory. If one item in the
 
 The winning side is fixed when the coinflip is created. Its hash shows on the coinflip's page before anyone joins. After the flip, you can check it on the [verify page](/arcade/coinflips/fair). Past flips are in the [history](/arcade/coinflips/history).
 
-Related: [Super Jackpot](/arcade/jackpot), [House cut docs](https://hype-docs.titan.tf/docs/casino), [Coinflips docs](https://hype-docs.titan.tf/docs/casino/coinflips). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Super Jackpot](/arcade/jackpot), [House cut docs](https://titan.tf/docs/casino), [Coinflips docs](https://titan.tf/docs/casino/coinflips). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -130,7 +130,7 @@ The winner gets every item in their inventory and a notification. There is no ho
 
 Each giveaway page has a **Provably fair** card with the hash and client seed. Once the giveaway ends, the server seed is shown too, and the card confirms the seed matches the hash. The winner is drawn from the entries in the order people joined.
 
-Related: [Provably fair docs](https://hype-docs.titan.tf/docs/casino/provably-fair), [Giveaways docs](https://hype-docs.titan.tf/docs/casino/giveaways). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Provably fair docs](https://titan.tf/docs/casino/provably-fair), [Giveaways docs](https://titan.tf/docs/casino/giveaways). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -172,7 +172,7 @@ When you play on a Titan server, the in-game jackpot pays the whole pot to the w
 
 The house cut is not kept by Titan. Every item taken goes into the lottery pot, and one lottery ticket holder wins it.
 
-Related: [Coinflips](/arcade/coinflips), [Super Jackpot](/arcade/jackpot), [Arcade docs](https://hype-docs.titan.tf/docs/casino). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Coinflips](/arcade/coinflips), [Super Jackpot](/arcade/jackpot), [Arcade docs](https://titan.tf/docs/casino). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -228,7 +228,7 @@ Pick a difficulty, then a staircase on each row. Each row you clear raises your 
 
 In-game seeds are not shown, so you can't verify these results yourself.
 
-Related: [Arcade](/arcade), [In-game casino docs](https://hype-docs.titan.tf/docs/casino/in-game). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Arcade](/arcade), [In-game casino docs](https://titan.tf/docs/casino/in-game). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -273,7 +273,7 @@ At the top of your [inventory](/inventory), the count shows how many of your ite
 
 Lottery contributions are part of the prize and don't come back. If nobody buys a ticket, they carry over to the next lottery.
 
-When you win a coinflip or the Super Jackpot, one item may be kept as the [house cut](https://hype-docs.titan.tf/docs/casino) for the lottery.
+When you win a coinflip or the Super Jackpot, one item may be kept as the [house cut](https://titan.tf/docs/casino) for the lottery.
 
 Related: [Arcade](/arcade), [Inventory](/inventory). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
@@ -316,7 +316,7 @@ The winner gets every item in the pot, minus the house cut. If an item in the po
 
 Each round's hash shows before the draw. After the round, paste the hash into the [verify page](/arcade/jackpot/fair) to check the result. Past rounds, with every player's items, are in the [history](/arcade/jackpot/history).
 
-Related: [Coinflips](/arcade/coinflips), [Jackpot docs](https://hype-docs.titan.tf/docs/casino/jackpot). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Coinflips](/arcade/coinflips), [Jackpot docs](https://titan.tf/docs/casino/jackpot). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -411,7 +411,7 @@ When the lottery is drawn, **everyone's lucky coins reset to 0**. Spend them on 
 
 Each lottery has a server seed hash, shown before the draw. After the draw, check it on the [verify page](/arcade/lottery/fair). Past lotteries, with their winners and pots, are in the [history](/arcade/lottery/history).
 
-Related: [Break the Safe](/arcade/breakthesafe), [Gems history](/gems/history), [Lottery docs](https://hype-docs.titan.tf/docs/casino/lottery). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Break the Safe](/arcade/breakthesafe), [Gems history](/gems/history), [Lottery docs](https://titan.tf/docs/casino/lottery). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -450,7 +450,7 @@ Lucky coins can't be added to trade offers. Only items, credits and gems can.
 
 When the lottery is drawn, **everyone's lucky coins reset to 0**. Coins you didn't spend are gone. The [lottery](/arcade/lottery) page shows a countdown to the next draw, so check it and use your coins before then.
 
-Related: [Lottery](/arcade/lottery), [Break the Safe](/arcade/breakthesafe), [Economy docs](https://hype-docs.titan.tf/docs/economy). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Lottery](/arcade/lottery), [Break the Safe](/arcade/breakthesafe), [Economy docs](https://titan.tf/docs/economy). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,

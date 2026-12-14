@@ -37,7 +37,7 @@ the native shell. Add `?mock=no-tf2,account-offline,servers-error,signed-in,no-a
 `bun run test:e2e:desktop` from the root) runs the Playwright checks on top of
 it at the minimum window size (see docs/TESTING.md).
 
-The app talks to `https://hype.titan.tf` by default. For a local backend set
+The app talks to `https://titan.tf` by default. For a local backend set
 `TITAN_SITE_URL=http://localhost:3001` at build time (empty means unset), or
 change the site URL in `settings.json` (`<config dir>/tf.titan.desktop/settings.json`,
 key `siteUrl`; only `https`, or `http` on localhost, is accepted). The site URL

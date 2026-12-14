@@ -39,7 +39,7 @@ The winner gets the items from both sides in their inventory. If one item in the
 
 The winning side is fixed when the coinflip is created. Its hash shows on the coinflip's page before anyone joins. After the flip, you can check it on the [verify page](/arcade/coinflips/fair). Past flips are in the [history](/arcade/coinflips/history).
 
-Related: [Super Jackpot](/arcade/jackpot), [House cut docs](https://hype-docs.titan.tf/docs/casino), [Coinflips docs](https://hype-docs.titan.tf/docs/casino/coinflips). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Super Jackpot](/arcade/jackpot), [House cut docs](https://titan.tf/docs/casino), [Coinflips docs](https://titan.tf/docs/casino/coinflips). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -78,7 +78,7 @@ Lucky coins can't be added to trade offers. Only items, credits and gems can.
 
 When the lottery is drawn, **everyone's lucky coins reset to 0**. Coins you didn't spend are gone. The [lottery](/arcade/lottery) page shows a countdown to the next draw, so check it and use your coins before then.
 
-Related: [Lottery](/arcade/lottery), [Break the Safe](/arcade/breakthesafe), [Economy docs](https://hype-docs.titan.tf/docs/economy). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Lottery](/arcade/lottery), [Break the Safe](/arcade/breakthesafe), [Economy docs](https://titan.tf/docs/economy). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -118,7 +118,7 @@ Coinflips, the Super Jackpot and giveaways take items straight from your invento
 
 The arcade page shows the top players by score with their coinflip wins and losses, jackpot wins, safes opened and lotteries won. See the full [arcade leaderboard](/leaderboards/arcade).
 
-Related: [Arcade docs](https://hype-docs.titan.tf/docs/casino), [Provably fair](https://hype-docs.titan.tf/docs/casino/provably-fair). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Arcade docs](https://titan.tf/docs/casino), [Provably fair](https://titan.tf/docs/casino/provably-fair). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: true,
 		legacy: false,

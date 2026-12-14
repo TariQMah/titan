@@ -24,9 +24,9 @@ const SECTIONS: LegalDocSection[] = [
 					titan.tf.
 				</p>
 				<p>
-					titan.tf runs the website at hype.titan.tf, the Titan Team Fortress 2
-					game servers and the Titan apps. This page describes what those store
-					about you today. For questions or requests, write to{" "}
+					titan.tf runs the website at titan.tf, the Titan Team Fortress 2 game
+					servers and the Titan apps. This page describes what those store about
+					you today. For questions or requests, write to{" "}
 					<MailLink email={PRIVACY_EMAIL} />.
 				</p>
 				<p>

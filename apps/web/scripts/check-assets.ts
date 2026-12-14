@@ -9,7 +9,7 @@
 //   bun apps/web/scripts/check-assets.ts [origin] [--out report.json]
 //     [--concurrency 24] [--rate 5] [--only /assets/tf2/spike/]
 //
-// The origin defaults to https://hype.titan.tf. Every request, index reads
+// The origin defaults to https://titan.tf. Every request, index reads
 // included, starts at most `--rate` a second (default 5, the pace AGENTS.md
 // allows against the live site; raise it only for your own dev origin).
 // `--only` keeps the files whose path starts with that prefix. Exits 1 when a
@@ -42,10 +42,7 @@ const only = flag("--only") ?? "/";
 const limitedFetch = rateLimited(fetch, Number(flag("--rate") ?? 5));
 const TRAILING_SLASHES = /\/+$/u;
 const EFFECT_FILE = /\/fx\/\d+\.json$/u;
-const origin = (args[0] ?? "https://hype.titan.tf").replace(
-	TRAILING_SLASHES,
-	""
-);
+const origin = (args[0] ?? "https://titan.tf").replace(TRAILING_SLASHES, "");
 
 /** The tf2 conversions whose manifest the site can load (render-params.ts). */
 const TF2_MANIFESTS = ["/assets/tf2/real/manifest.json"];

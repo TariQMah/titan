@@ -73,7 +73,7 @@ const settings: Settings = {
 	concurrency: 4,
 	favorites: [{ address: "us1.titan.tf:27015", name: "Titan US #1 — MvM" }],
 	launchOptions: "-novid -high +exec autoexec",
-	siteUrl: "https://hype.titan.tf",
+	siteUrl: "https://titan.tf",
 	tf2Path: null,
 };
 
@@ -548,7 +548,7 @@ const impl: Impl = {
 		if (scenarios.has("account-offline")) {
 			throw mockError(
 				"NETWORK",
-				"network error: error sending request for url (https://hype.titan.tf/api/core/me)"
+				"network error: error sending request for url (https://titan.tf/api/core/me)"
 			);
 		}
 		return account;
@@ -603,7 +603,7 @@ const impl: Impl = {
 		if (scenarios.has("servers-error")) {
 			throw mockError(
 				"NETWORK",
-				"network error: error sending request for url (https://hype.titan.tf/api/servers)"
+				"network error: error sending request for url (https://titan.tf/api/servers)"
 			);
 		}
 		return scenarios.has("no-servers") ? [] : servers;

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
 
-pub const DEFAULT_SITE_URL: &str = "https://hype.titan.tf";
+pub const DEFAULT_SITE_URL: &str = "https://titan.tf";
 pub const MAX_LAUNCH_OPTIONS: usize = 512;
 pub const MAX_CONCURRENCY: u8 = 16;
 /// Closing to the tray is opt-in on Linux: many desktops (stock GNOME) show
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn empty_build_time_site_url_falls_back() {
-        assert_eq!(DEFAULT_SITE_URL, "https://hype.titan.tf");
+        assert_eq!(DEFAULT_SITE_URL, "https://titan.tf");
         assert_eq!(site_url_or_default(Some("")), DEFAULT_SITE_URL);
         assert_eq!(site_url_or_default(Some("  ")), DEFAULT_SITE_URL);
         assert_eq!(site_url_or_default(Some("ftp://x")), DEFAULT_SITE_URL);

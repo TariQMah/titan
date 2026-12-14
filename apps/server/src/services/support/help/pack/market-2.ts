@@ -50,7 +50,7 @@ When many items need the same action, switch on a quick mode in your inventory. 
 
 Quicksell and Quick delete only show unfavourited items that have a shop price. Be careful: there is no confirmation in these modes.
 
-Related: [Inventory docs](https://hype-docs.titan.tf/docs/economy/inventory). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Inventory docs](https://titan.tf/docs/economy/inventory). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -78,7 +78,7 @@ What you can take to Steam is TF2 Refined Metal, paid for with gems. Open [Gems]
 
 Because Titan items can't leave Titan, nobody can send you a Titan item on Steam, and nobody can move your Titan items to Steam for you. Anyone who offers this is trying to scam you. Never give your Steam or Titan login to anyone.
 
-Related: [Trading docs](https://hype-docs.titan.tf/docs/economy/trading), [Gems](/gems). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Trading docs](https://titan.tf/docs/economy/trading), [Gems](/gems). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -127,7 +127,7 @@ The **Received**, **Sent** and **History** views list your offers. Traded items 
 
 By default, only players with your trade URL can send you offers. Switch on **Let anyone send me gifts** in your [privacy settings](/settings/privacy) to let anyone send offers that ask for nothing, even when your inventory is private. An offer that asks for anything still needs your trade URL, and you still accept or decline every offer.
 
-Related: [Trade posts](/market/posts), [Trading docs](https://hype-docs.titan.tf/docs/economy/trading). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Trade posts](/market/posts), [Trading docs](https://titan.tf/docs/economy/trading). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -182,7 +182,7 @@ Press **Make an offer**. The trade offer builder opens with the post's items alr
 
 No real-money trades and no links to other sites. Use **Report** on a post that breaks the rules.
 
-Related: [Trade posts docs](https://hype-docs.titan.tf/docs/economy/trade-posts). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Trade posts docs](https://titan.tf/docs/economy/trade-posts). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -221,7 +221,7 @@ Crafting takes unfavourited copies first. If your only copy of a card is favouri
 
 Each roll picks a random item of that rarity. Everything goes straight into your [inventory](/inventory).
 
-Related: [Chests and trading cards docs](https://hype-docs.titan.tf/docs/economy/chests), [Collection book](/collection). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Chests and trading cards docs](https://titan.tf/docs/economy/chests), [Collection book](/collection). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,

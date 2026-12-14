@@ -47,7 +47,7 @@ You can create up to 10 votes an hour. You can edit, close or delete your own vo
 
 You get a notification when a moderator accepts or closes your vote.
 
-Related: [Votes docs](https://hype-docs.titan.tf/docs/community/votes)
+Related: [Votes docs](https://titan.tf/docs/community/votes)
 `,
 		featured: false,
 		legacy: false,
@@ -89,7 +89,7 @@ On a wide screen, the side panel of the home and activity pages has a small chat
 
 The [rules](/rules) apply in chat too. Moderators can delete messages that break them, and banned accounts cannot post. If someone is abusing chat, [report them](/support/report) with screenshots.
 
-Related: [Chat docs](https://hype-docs.titan.tf/docs/community/chat)
+Related: [Chat docs](https://titan.tf/docs/community/chat)
 `,
 		featured: false,
 		legacy: false,
@@ -134,7 +134,7 @@ The Collections page sorts by **Top** (the combined score of the submissions ins
 
 Signed-in players can favourite collections. Deleting a collection removes the list for everyone, but the submissions stay in the Workshop.
 
-Related: [How do Workshop voting and favourites work?](/help) · [Workshop docs](https://hype-docs.titan.tf/docs/community/workshop)
+Related: [How do Workshop voting and favourites work?](/help) · [Workshop docs](https://titan.tf/docs/community/workshop)
 `,
 		featured: false,
 		legacy: false,
@@ -185,7 +185,7 @@ Other players vote on your submission and discuss it in its thread. Each submiss
 - Explain what makes your idea fun or useful in the description.
 - Only submit work you made or have permission to share, and credit the creator.
 
-Related: [How does Workshop voting work?](/help) · [Workshop docs](https://hype-docs.titan.tf/docs/community/workshop)
+Related: [How does Workshop voting work?](/help) · [Workshop docs](https://titan.tf/docs/community/workshop)
 `,
 		featured: false,
 		legacy: false,
@@ -233,7 +233,7 @@ Good to know:
 
 Want to group submissions and share them? See [How do Workshop collections work?](/help).
 
-Related: [Workshop docs](https://hype-docs.titan.tf/docs/community/workshop)
+Related: [Workshop docs](https://titan.tf/docs/community/workshop)
 `,
 		featured: false,
 		legacy: false,
