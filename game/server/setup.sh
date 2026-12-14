@@ -11,7 +11,8 @@
 #   2. this repo (sparse: game/, packages/game-contract) in /srv/titan/src at --ref (default main)
 #   3. Metamod, SourceMod, REST in Pawn from game/vendor/lock.json (sha256 checked)
 #   4. compiles titan-mapfetch and the titan plugins of TITAN_PLUGINS with the pinned compiler
-#      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server;
+#      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server; with
+#      TITAN_GAMEMODES=1 tf2x1000 sits in plugins/disabled and loads only on the x1000/ maps;
 #      TITAN_GAMEMODES=1 adds titan-mapconfigs and the old Hub's per-map game mode configs;
 #      TITAN_HUB_PLUGINS loads the old Hub's always-on plugins from plugins/disabled/hub)
 #   5. server.cfg, mapcycle, rcon secret, SourceMod admins (from a list kept only on the VM)
@@ -260,7 +261,15 @@ chmod -R a+rX "$BUILD"
 no_links
 as_tf2 mkdir -p "$SM/plugins/disabled" "$SM/data/sqlite" "$SM/configs/titan" "$SM/gamedata"
 want=" titan-mapfetch.smx "
-for f in "$BUILD"/plugins/*.smx; do tf2_install "$f" "$SM/plugins/"; want+="$(basename "$f") "; done
+for f in "$BUILD"/plugins/*.smx; do
+	# TITAN_GAMEMODES=1: x1000 is one game mode among the others, as on the old Hub. map-cfg/load_base.cfg
+	# (exec'd by the x1000/ map configs) loads plugins/disabled/tf2x1000 and unload_gamemodes.cfg unloads
+	# it on every other map. In plugins/ it would load on every map, game modes included.
+	if [[ $TITAN_GAMEMODES == 1 && $(basename "$f") == tf2x1000.smx ]]; then
+		as_tf2 rm -f "$SM/plugins/tf2x1000.smx"; tf2_install "$f" "$SM/plugins/disabled/"; continue
+	fi
+	tf2_install "$f" "$SM/plugins/"; want+="$(basename "$f") "
+done
 for p in $TITAN_SM_STOCK; do
 	s=$BUILD/sm/addons/sourcemod/plugins/$p.smx
 	[[ -f $s ]] || s=$BUILD/sm/addons/sourcemod/plugins/disabled/$p.smx   # mapchooser, nominations, rockthevote ship here
