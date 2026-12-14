@@ -51,8 +51,8 @@ static const char g_sDefLabels[][] =
 {
 	"Third Person", "Pyrovision", "Particle Effects", "Today Menu on Connect", "Snow/Fog",
 	"Target Hud", "Spawn Self Target Hud", "Level Hud", "Level Hud Animation", "Level Hud Percent",
-	"XP", "Gems", "Lucky Coins", "Syncs", "Quest Progress", "Challenge Progress", "Mission Progress", "Job Progress",
-	"Spectators", "Supply Faucets", "Reanimators", "Mission Progress", "Job Progress",
+	"XP", "Gems", "Lucky Coins", "Syncs", "Contract Progress", "Challenge Progress", "Mission Progress", "ConTracker Progress",
+	"Spectators", "Supply Faucets", "Reanimators", "Mission Progress", "ConTracker Progress",
 	"Global Chat", "Server Chat", "Bot Chat", "Tips", "Chat Bubbles",
 	"Items", "Connects", "Unread Inbox", "Round/Wave End Summary", "Current Wave", "Level Up", "Tank Health", "Mission Status",
 	"Loadout Preset", "Auto-Convert Gems", "Reload Consumable After Use"

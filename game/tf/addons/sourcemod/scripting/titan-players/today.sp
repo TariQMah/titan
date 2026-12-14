@@ -145,18 +145,18 @@ static void Today_Render(int client, JSONObject feed)
 	Format(text, sizeof(text), "Help\n \nTasks\n%s — %s — %s (Current: %dH)", t10, t25, t50, RoundToFloor(hoursWeek));
 	menu.AddItem("help", text);
 
-	// Quests (quests-law snapshot: nextDropAt, items)
+	// Contracts pool (formerly quests; quests-law snapshot: nextDropAt, items)
 	int nextDrop;
 	if (g_bApi && TitanAPI_GetInt(client, "quests.nextDropAt", nextDrop) && nextDrop > GetTime())
 	{
 		char left[32];
 		Titan_DurationToString(nextDrop - GetTime(), left, sizeof(left));
-		Format(text, sizeof(text), "Quests (%s)", left);
+		Format(text, sizeof(text), "Contracts (%s)", left);
 	}
 	else
 	{
 		int quests = g_bApi ? TitanAPI_GetArrayLength(client, "quests.items") : -1;
-		Format(text, sizeof(text), "Quests (%d)", quests < 0 ? 0 : quests);
+		Format(text, sizeof(text), "Contracts (%d)", quests < 0 ? 0 : quests);
 	}
 	menu.AddItem("quests", text);
 

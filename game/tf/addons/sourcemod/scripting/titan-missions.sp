@@ -95,6 +95,12 @@ public void OnMapStart()
 {
 	Run_OnMapStart();
 	Hud_OnMapStart();
+}
+
+/** The pool is drawn for this map's gamemode, known only once the configs ran. */
+public void OnConfigsExecuted()
+{
+	Globals_OnConfigsExecuted();
 	if (TitanAPI_GetState() != TitanApi_Starting)
 	{
 		Pool_Fetch();

@@ -1,15 +1,16 @@
-// !quests menus (legacy titan/quest/{command,action,replace}.sp): the quest
+// !contracts (your contracts, formerly !quests) menus (legacy titan/quest/{command,action,replace}.sp): the quest
 // list with the milestone track and drop timers, the per-quest actions
 // (pin, replace, report) and the two-step replace confirmation.
 
 void Menu_Init()
 {
-	RegConsoleCmd("sm_q", Command_Quests, "Show your quests.");
-	RegConsoleCmd("sm_quest", Command_Quests, "Show your quests.");
-	RegConsoleCmd("sm_quests", Command_Quests, "Show your quests.");
+	RegConsoleCmd("sm_mycontracts", Command_MyContracts, "Show your contracts.");
+	RegConsoleCmd("sm_q", Command_MyContracts, "Show your contracts.");
+	RegConsoleCmd("sm_quest", Command_MyContracts, "Show your contracts.");
+	RegConsoleCmd("sm_quests", Command_MyContracts, "Show your contracts.");
 }
 
-public Action Command_Quests(int client, int args)
+public Action Command_MyContracts(int client, int args)
 {
 	if (QL_IsHuman(client))
 	{
@@ -50,7 +51,7 @@ void Menu_ShowQuests(int client)
 {
 	if (!g_bLoaded[client])
 	{
-		Titan_PrintToChat(client, "Your quests are still loading. Please try again in a moment.");
+		Titan_PrintToChat(client, "Your contracts are still loading. Please try again in a moment.");
 		return;
 	}
 	int now = Quest_Now();
@@ -64,8 +65,8 @@ void Menu_ShowQuests(int client)
 	QL_Number(g_iCompleted[client], completed, sizeof(completed));
 
 	Menu menu = new Menu(Menu_QuestsHandler, MenuAction_Select | MenuAction_Cancel | MenuAction_End);
-	menu.SetTitle("Quests\n%s\n \nNext Quest: %s\nNext Replace: %s\nCompleted: %s\n \n", track, nextDrop, nextReplace, completed);
-	menu.AddItem("web", "Web UI: Quests\n \n");
+	menu.SetTitle("Your Contracts\n%s\n \nNext Contract: %s\nNext Replace: %s\nCompleted: %s\n \n", track, nextDrop, nextReplace, completed);
+	menu.AddItem("web", "Web UI: Contracts\n \n");
 
 	char text[384];
 	char info[8];
@@ -105,9 +106,10 @@ void Menu_ShowQuests(int client)
 		unlockAt = (unlockAt > now ? unlockAt : now) + QUESTS_DROP_SECONDS;
 	}
 
-	menu.ExitBackButton = CommandExists("sm_today");
+	// Back goes to the !contracts hub (ConTracker) when it is loaded, else !today.
+	menu.ExitBackButton = CommandExists("sm_contracts") || CommandExists("sm_today");
 	menu.Display(client, MENU_TIME_FOREVER);
-	Titan_PrintToChat(client, "Please report quests that are too hard, too easy or not working as intended by clicking on a quest and pressing on \"Report Quest\".");
+	Titan_PrintToChat(client, "Please report contracts that are too hard, too easy or not working as intended by clicking on a contract and pressing on \"Report Contract\".");
 }
 
 public int Menu_QuestsHandler(Menu menu, MenuAction action, int client, int item)
@@ -124,7 +126,7 @@ public int Menu_QuestsHandler(Menu menu, MenuAction action, int client, int item
 		{
 			char url[256];
 			g_cvWebUrl.GetString(url, sizeof(url));
-			Titan_ShowMOTD(client, "Quests", url);
+			Titan_ShowMOTD(client, "Contracts", url);
 		}
 		else if (info[0] != '\0')
 		{
@@ -133,7 +135,7 @@ public int Menu_QuestsHandler(Menu menu, MenuAction action, int client, int item
 	}
 	else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)
 	{
-		FakeClientCommand(client, "sm_today");
+		FakeClientCommand(client, CommandExists("sm_contracts") ? "sm_contracts" : "sm_today");
 	}
 	return 0;
 }
@@ -149,10 +151,10 @@ void Menu_ShowActions(int client, int slot)
 	char info[8];
 	IntToString(slot, info, sizeof(info));
 	Menu menu = new Menu(Menu_ActionsHandler, MenuAction_Select | MenuAction_End);
-	menu.SetTitle("What do you want to do with this quest?\n%s\n \n", g_Quest[index].description);
-	menu.AddItem(info, g_Quest[index].pinned ? "Unpin Quest" : "Pin Quest");
-	menu.AddItem(info, "Replace Quest", Actions_CanReplace(client) ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
-	menu.AddItem(info, "Report Quest");
+	menu.SetTitle("What do you want to do with this contract?\n%s\n \n", g_Quest[index].description);
+	menu.AddItem(info, g_Quest[index].pinned ? "Unpin Contract" : "Pin Contract");
+	menu.AddItem(info, "Replace Contract", Actions_CanReplace(client) ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
+	menu.AddItem(info, "Report Contract");
 	menu.AddItem(info, "Cancel");
 	menu.Display(client, MENU_TIME_FOREVER);
 }
@@ -194,7 +196,7 @@ static void Menu_ShowReplaceConfirm(int client, int slot)
 	char info[8];
 	IntToString(slot, info, sizeof(info));
 	Menu menu = new Menu(Menu_ReplaceConfirmHandler, MenuAction_Select | MenuAction_End);
-	menu.SetTitle("You can only replace one quest every 6 hours. Are you sure you\nwant to replace this quest?");
+	menu.SetTitle("You can only replace one contract every 6 hours. Are you sure you\nwant to replace this contract?");
 	menu.AddItem(info, "Yes");
 	menu.AddItem(info, "No");
 	menu.Display(client, MENU_TIME_FOREVER);
@@ -216,7 +218,7 @@ public int Menu_ReplaceConfirmHandler(Menu menu, MenuAction action, int client, 
 		}
 		else
 		{
-			Titan_PrintToChat(client, "Quest replacement cancelled.");
+			Titan_PrintToChat(client, "Contract replacement cancelled.");
 			Menu_ShowQuests(client);
 		}
 	}
@@ -234,7 +236,7 @@ static void Menu_ShowReplaceGamemode(int client, int slot)
 	char info[8];
 	IntToString(slot, info, sizeof(info));
 	Menu menu = new Menu(Menu_ReplaceGamemodeHandler, MenuAction_Select | MenuAction_End);
-	menu.SetTitle("Do you want to receive a new quest from the same gamemode as this one?");
+	menu.SetTitle("Do you want to receive a new contract from the same gamemode as this one?");
 	menu.AddItem(info, "Same Gamemode");
 	menu.AddItem(info, "Different Gamemode");
 	menu.Display(client, MENU_TIME_FOREVER);

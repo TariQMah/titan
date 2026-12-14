@@ -257,9 +257,8 @@ public Action Command_Exchange(int client, int args)
 	menu.AddItem("Buy", "Buy TF2 Items");
 	menu.AddItem("Sell", "Buy Gems or Credits");
 	menu.AddItem("Web", "Convert Gems to Credits");
-	menu.AddItem("Quests", "Quests");
+	menu.AddItem("Contracts", "Contracts");
 	menu.AddItem("Challenges", "Challenges");
-	menu.AddItem("Jobs", "Jobs");
 	menu.AddItem("Orders", "My Orders");
 	menu.AddItem("ExpPacks", "Buy EXP Packs");
 	menu.ExitBackButton = true;
@@ -284,9 +283,8 @@ public int Menu_Exchange(Menu menu, MenuAction action, int client, int item)
 			else if (StrEqual(info, "Toggle")) Help_ShowToggleEarnings(client);
 			else if (StrEqual(info, "Buy")) Help_ShowStaticMenu(client, 0);
 			else if (StrEqual(info, "Sell")) Help_ShowStaticMenu(client, 1);
-			else if (StrEqual(info, "Quests")) FakeClientCommand(client, "sm_quests");
+			else if (StrEqual(info, "Contracts")) FakeClientCommand(client, "sm_contracts");
 			else if (StrEqual(info, "Challenges")) FakeClientCommand(client, "sm_challenges");
-			else if (StrEqual(info, "Jobs")) FakeClientCommand(client, "sm_contracts");
 		}
 		case MenuAction_Cancel:
 		{

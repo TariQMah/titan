@@ -27,6 +27,23 @@ void Globals_Init()
 	Globals_RefreshServerType();
 }
 
+/** Follow sm_servertype changes after the configs (per-map configs can set it later). */
+void Globals_HookServerType()
+{
+	static bool hooked = false;
+	ConVar cv = FindConVar("sm_servertype");
+	if (cv != null && !hooked)
+	{
+		cv.AddChangeHook(Globals_OnServerTypeChanged);
+		hooked = true;
+	}
+}
+
+public void Globals_OnServerTypeChanged(ConVar cv, const char[] oldValue, const char[] newValue)
+{
+	Globals_RefreshServerType();
+}
+
 void Globals_RefreshServerType()
 {
 	g_bDevServer = QL_IsDev();

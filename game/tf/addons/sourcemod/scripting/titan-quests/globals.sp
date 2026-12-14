@@ -57,7 +57,7 @@ ConVar g_cvWebUrl;
 
 void Globals_Init()
 {
-	g_cvWebUrl = CreateConVar("titan_quests_web_url", "https://titan.tf/quests", "Website quests page opened from the !quests menu.");
+	g_cvWebUrl = CreateConVar("titan_quests_web_url", "https://titan.tf/contracts?view=pool", "Website contracts page opened from the !mycontracts menu.");
 	AutoExecConfig(true, "titan-quests");
 	Globals_RefreshServerType();
 }
@@ -65,6 +65,23 @@ void Globals_Init()
 void Globals_RefreshServerType()
 {
 	QL_GetServerType(g_sServerType, sizeof(g_sServerType));
+}
+
+/** Follow sm_servertype changes after the configs (per-map configs can set it later). */
+void Globals_HookServerType()
+{
+	static bool hooked = false;
+	ConVar cv = FindConVar("sm_servertype");
+	if (cv != null && !hooked)
+	{
+		cv.AddChangeHook(Globals_OnServerTypeChanged);
+		hooked = true;
+	}
+}
+
+public void Globals_OnServerTypeChanged(ConVar cv, const char[] oldValue, const char[] newValue)
+{
+	Globals_RefreshServerType();
 }
 
 void Globals_OnMapStart()

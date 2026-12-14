@@ -147,7 +147,7 @@ void Results_OnConsume(const char[] eventId, const char[] steamId64, TitanEventS
 	Cons_PrintItemMessage(client, "consumed", pending.quality, pending.name, team);
 	if (result.GetBool("questAltered"))
 	{
-		Titan_PrintToChat(client, "Your quest replace timer has been reset.");
+		Titan_PrintToChat(client, "Your contract replace timer has been reset.");
 		FakeClientCommandEx(client, "sm_quests");
 	}
 	JSONArray grants = view_as<JSONArray>(result.Get("grants"));

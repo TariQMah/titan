@@ -119,6 +119,11 @@ public void OnMapStart()
 	Globals_OnMapStart();
 }
 
+public void OnConfigsExecuted()
+{
+	Globals_OnConfigsExecuted();
+}
+
 public void OnClientDisconnect(int client)
 {
 	Cache_Clear(client);

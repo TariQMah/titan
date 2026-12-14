@@ -97,7 +97,7 @@ Config file: `cfg/sourcemod/titan-quests.cfg`.
 
 | Convar | Default | Bounds | Description |
 | --- | --- | --- | --- |
-| `titan_quests_web_url` | `https://titan.tf/quests` |  | Website quests page opened from the !quests menu. |
+| `titan_quests_web_url` | `https://titan.tf/contracts?view=pool` |  | Website contracts page opened from the !mycontracts menu. |
 
 ## titan-battlepass
 

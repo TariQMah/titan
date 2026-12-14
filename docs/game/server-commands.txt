@@ -67,9 +67,9 @@ bc [1-8]||Play an equipped battle cry: bc [1-8]|Effects
 !consumable [1-8]|!c, !con, !cons, !consum, !consume|Use a consumable: sm_c [1-8]|Consumables
 !light||Remove your glowing dust|Consumables
 !cheats||List your active cheat codes and the server's shared cheat code|Cheat codes
-!rq <message>||Report the quest chosen in the !quests menu: !rq <message>|Quests
-!cqr||Cancel a quest report.|Quests
-!quests|!q, !quest|Show your quests.|Quests
+!rq <message>||Report the contract chosen in the !mycontracts menu: !rq <message>|Your contracts (pool)
+!cqr||Cancel a contract report.|Your contracts (pool)
+!mycontracts|!q, !quest, !quests|Show your contracts.|Your contracts (pool)
 !battlepass|!battlepasses|Show your battle pass.|Battle pass
 !challenges|!cha, !challenge|Open the challenges menu.|Challenges
 !contracker|!j, !jm, !job, !jobm, !jobmarket, !jobsmarket, !cont, !contract, !contracts, !jobs|Open the ConTracker.|Contracts

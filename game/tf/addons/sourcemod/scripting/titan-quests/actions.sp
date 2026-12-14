@@ -5,8 +5,8 @@
 
 void Actions_Init()
 {
-	RegConsoleCmd("sm_rq", Command_ReportQuest, "Report the quest chosen in the !quests menu: !rq <message>");
-	RegConsoleCmd("sm_cqr", Command_ReportQuestCancel, "Cancel a quest report.");
+	RegConsoleCmd("sm_rq", Command_ReportQuest, "Report the contract chosen in the !mycontracts menu: !rq <message>");
+	RegConsoleCmd("sm_cqr", Command_ReportQuestCancel, "Cancel a contract report.");
 }
 
 /** Toggle the pin of one quest (optimistic; the snapshot confirms). */
@@ -25,11 +25,11 @@ void Actions_Pin(int client, int slot)
 	delete payload;
 	if (!queued)
 	{
-		Titan_PrintToChat(client, "Quests are unavailable right now. Please try again later.");
+		Titan_PrintToChat(client, "Contracts are unavailable right now. Please try again later.");
 		return;
 	}
 	g_Quest[index].pinned = pinned;
-	PrintHintText(client, pinned ? "Quest pinned." : "Quest unpinned.");
+	PrintHintText(client, pinned ? "Contract pinned." : "Contract unpinned.");
 }
 
 /** Replace one quest with a quest of the same / a different gamemode. */
@@ -52,7 +52,7 @@ void Actions_Replace(int client, int slot, bool sameGamemode)
 	delete payload;
 	if (!queued)
 	{
-		Titan_PrintToChat(client, "Quests are unavailable right now. Please try again later.");
+		Titan_PrintToChat(client, "Contracts are unavailable right now. Please try again later.");
 	}
 }
 
@@ -65,7 +65,7 @@ void Actions_PrintCooldown(int client)
 {
 	char left[32];
 	QL_Remaining(g_iReplaceAvailableAt[client] - Quest_Now(), left, sizeof(left));
-	Titan_PrintToChat(client, "You can only replace one quest every 6 hours or by using a Quest Alter consumable. Next replace in %s.", left);
+	Titan_PrintToChat(client, "You can only replace one contract every 6 hours or by using a Quest Alter consumable. Next replace in %s.", left);
 }
 
 /** Start a report: the next !rq message describes the issue. */
@@ -77,7 +77,7 @@ void Actions_BeginReport(int client, int slot)
 		return;
 	}
 	strcopy(g_sReportQuest[client], QUEST_ID_LEN, g_Quest[index].questId);
-	Titan_PrintToChat(client, "Please describe the issue with this quest using the command in the format \"!rq <message>\" (without brackets).");
+	Titan_PrintToChat(client, "Please describe the issue with this contract using the command in the format \"!rq <message>\" (without brackets).");
 	Titan_PrintToChat(client, "To cancel this operation, type \"!cqr\"");
 }
 
@@ -108,7 +108,7 @@ public Action Command_ReportQuest(int client, int args)
 	delete payload;
 	if (!queued)
 	{
-		Titan_PrintToChat(client, "Quests are unavailable right now. Please try again later.");
+		Titan_PrintToChat(client, "Contracts are unavailable right now. Please try again later.");
 		return Plugin_Handled;
 	}
 	g_sReportQuest[client][0] = '\0';
@@ -121,7 +121,7 @@ public Action Command_ReportQuestCancel(int client, int args)
 	if (client > 0)
 	{
 		g_sReportQuest[client][0] = '\0';
-		Titan_PrintToChat(client, "Quest reporting has been cancelled.");
+		Titan_PrintToChat(client, "Contract reporting has been cancelled.");
 	}
 	return Plugin_Handled;
 }
@@ -155,15 +155,15 @@ void Actions_OnResult(const char[] type, const char[] steamId64, TitanEventStatu
 	}
 	else if (StrEqual(code, "NO_QUEST_AVAILABLE"))
 	{
-		Titan_PrintToChat(client, "No quest is available for this replacement. Your quest was kept.");
+		Titan_PrintToChat(client, "No contract is available for this replacement. Your contract was kept.");
 	}
 	else if (StrEqual(code, "NOT_FOUND"))
 	{
-		Titan_PrintToChat(client, "This quest is not active any more.");
+		Titan_PrintToChat(client, "This contract is not active any more.");
 		TitanAPI_RefreshPlayer(client, "quests");
 	}
 	else
 	{
-		Titan_PrintToChat(client, "Your quest could not be replaced right now. Please try again later.");
+		Titan_PrintToChat(client, "Your contract could not be replaced right now. Please try again later.");
 	}
 }

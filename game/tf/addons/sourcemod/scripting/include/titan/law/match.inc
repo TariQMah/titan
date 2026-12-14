@@ -55,6 +55,51 @@ stock bool Law_NameSetMatches(LawNameSet set, const char[] value)
 	return set.noneCount == 0 || StrContains(set.none, needle) == -1;
 }
 
+/**
+ * One gamemode rule against the server type, with the legacy `Law_CheckLocal`
+ * markers: `*` anywhere means "contains" (`*mvm*` matches "MvM x1000"), `#`
+ * (legacy case-sensitive marker) is ignored; otherwise the names must be equal
+ * (any case). A bare `*` matches every gamemode.
+ */
+stock bool Law_GamemodeRuleMatches(const char[] rule, const char[] gamemode)
+{
+	char match[LAW_NAME_LEN];
+	strcopy(match, sizeof(match), rule);
+	ReplaceString(match, sizeof(match), "#", "");
+	bool contains = ReplaceString(match, sizeof(match), "*", "") > 0;
+	TrimString(match);
+	if (match[0] == '\0')
+	{
+		return contains;
+	}
+	return contains ? StrContains(gamemode, match, false) != -1 : StrEqual(gamemode, match, false);
+}
+
+/** Does any rule of a "|a|b|" list match `gamemode`? */
+stock bool Law_GamemodeListMatches(const char[] list, const char[] gamemode)
+{
+	char rules[LAW_MAX_NAMES + 2][LAW_NAME_LEN];
+	int count = ExplodeString(list, "|", rules, sizeof(rules), sizeof(rules[]));
+	for (int i = 0; i < count; i++)
+	{
+		if (rules[i][0] != '\0' && Law_GamemodeRuleMatches(rules[i], gamemode))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/** The filter's `gamemodes` (any / none) against the server type (`sm_servertype`). */
+stock bool Law_GamemodeSetMatches(LawNameSet set, const char[] gamemode)
+{
+	if (set.anyCount > 0 && !Law_GamemodeListMatches(set.any, gamemode))
+	{
+		return false;
+	}
+	return set.noneCount == 0 || !Law_GamemodeListMatches(set.none, gamemode);
+}
+
 stock static bool Law_PlayerMatches(LawPlayerFilter p, int client)
 {
 	if (!p.present)
@@ -220,6 +265,13 @@ stock static bool Law_CountsMatch(LawCompiledFilter f, int client)
  */
 stock bool Law_CompiledMatches(LawCompiledFilter f, int client, int client2 = 0, int extra = -1, const char[] gamemode = "")
 {
+	// A player acting on themselves (rocket / sticky jump self-damage, own
+	// teleporter, self-heal) never counts, unless the filter's target side
+	// opts in with `self: true`.
+	if (client2 > 0 && client2 == client && !(f.valid && f.target.present && f.target.allowSelf))
+	{
+		return false;
+	}
 	if (!f.valid)
 	{
 		return true;
@@ -241,7 +293,7 @@ stock bool Law_CompiledMatches(LawCompiledFilter f, int client, int client2 = 0,
 	{
 		return false;
 	}
-	if (f.gamemodes.anyCount + f.gamemodes.noneCount > 0 && !Law_NameSetMatches(f.gamemodes, gamemode))
+	if (f.gamemodes.anyCount + f.gamemodes.noneCount > 0 && !Law_GamemodeSetMatches(f.gamemodes, gamemode))
 	{
 		return false;
 	}

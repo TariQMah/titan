@@ -18,7 +18,7 @@ void Notices_Handle(int client, const char[] kind, JSONObject data)
 	}
 	else if (StrEqual(kind, "quests.replaced"))
 	{
-		PrintHintText(client, "> NEW QUEST! Type !quests to view.");
+		PrintHintText(client, "> NEW CONTRACT! Type !mycontracts to view.");
 		EmitSoundToClient(client, QUEST_SOUND_ALERT);
 		CreateTimer(1.0, Timer_ReopenQuests, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
 	}
@@ -41,7 +41,7 @@ static void Notices_Completed(int client, JSONObject data)
 
 	if (battlepassXp > 0)
 	{
-		QL_PrintItemMessageAll("%s completed '%s' quest", name, title);
+		QL_PrintItemMessageAll("%s completed '%s' contract", name, title);
 		QL_PrintItemMessageAll("%s earned: %s%s XP", name, QL_COLOR_MYTHIC, xp);
 		QL_PrintItemMessageAll("%s earned: %s%d Battle Pass XP", name, QL_COLOR_MYTHIC, battlepassXp);
 	}
@@ -49,10 +49,10 @@ static void Notices_Completed(int client, JSONObject data)
 	{
 		char gemText[16];
 		QL_Number(gems, gemText, sizeof(gemText));
-		QL_PrintItemMessageAll("%s completed '%s' quest and earned %s%s XP", name, title, QL_COLOR_MYTHIC, xp);
+		QL_PrintItemMessageAll("%s completed '%s' contract and earned %s%s XP", name, title, QL_COLOR_MYTHIC, xp);
 		if (gems > 0)
 		{
-			QL_PrintItemMessageAll("%s completed '%s' quest and earned %s%s Gems", name, title, QL_COLOR_MYTHIC, gemText);
+			QL_PrintItemMessageAll("%s completed '%s' contract and earned %s%s Gems", name, title, QL_COLOR_MYTHIC, gemText);
 		}
 	}
 	g_iMilestone[client] = data.GetInt("milestone");
@@ -64,11 +64,11 @@ static void Notices_Dropped(int client, JSONObject data)
 {
 	if (data.GetInt("replaced") > 0)
 	{
-		PrintHintText(client, "> NEW QUEST! An outdated quest was replaced automatically for you.\nType !quests to view.");
+		PrintHintText(client, "> NEW CONTRACT! An outdated contract was replaced automatically for you.\nType !mycontracts to view.");
 	}
 	else
 	{
-		PrintHintText(client, "> NEW QUEST! Type !quests to view.");
+		PrintHintText(client, "> NEW CONTRACT! Type !mycontracts to view.");
 	}
 	EmitSoundToClient(client, QUEST_SOUND_ALERT);
 }
