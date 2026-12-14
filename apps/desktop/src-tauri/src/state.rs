@@ -62,6 +62,8 @@ fn jobs_conflict(a: &str, b: &str) -> bool {
 pub fn describe_job(key: &str) -> String {
     if key == JOB_BACKUP {
         "a backup or restore".to_owned()
+    } else if key == crate::custom::legacy::JOB_LEGACY {
+        "the old Titan 2 DLC cleanup".to_owned()
     } else if let Some(pack) = key.strip_prefix(CONTENT_PREFIX) {
         format!("an operation on the {pack} pack")
     } else if let Some(name) = key.strip_prefix("custom:entry:") {

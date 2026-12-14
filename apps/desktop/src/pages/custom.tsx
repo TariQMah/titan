@@ -12,13 +12,10 @@ import {
 } from "@hype/ui/components/alert-dialog";
 import { Button } from "@hype/ui/components/button";
 import { Input } from "@hype/ui/components/input";
-import { Progress } from "@hype/ui/components/progress";
 import { Skeleton } from "@hype/ui/components/skeleton";
 import { Switch } from "@hype/ui/components/switch";
 import { cn } from "cn";
 import {
-	ArchiveIcon,
-	ArchiveRestoreIcon,
 	FileIcon,
 	FolderIcon,
 	FolderOpenIcon,
@@ -26,13 +23,20 @@ import {
 	Trash2Icon,
 	TriangleAlertIcon,
 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
-
+import { useMemo, useState } from "react";
+import type { BranchedMenuSection } from "../components/branched-menu";
+import { BranchedMenu } from "../components/branched-menu";
+import { BackupBar } from "../components/custom-backup-bar";
 import { PageBody, PageHeader, Stat } from "../components/page";
-import { formatBytes, formatNumber, timeAgo } from "../lib/format";
-import { keys, useCommand, useCustom, useEvent } from "../lib/queries";
-import { errorMessage, pickZip } from "../lib/tauri";
-import type { BackupProgress, ContentType, CustomEntry } from "../lib/types";
+import {
+	formatBytes,
+	formatNumber,
+	formatNumberFull,
+	timeAgo,
+} from "../lib/format";
+import { keys, useCommand, useCustom } from "../lib/queries";
+import { errorMessage } from "../lib/tauri";
+import type { ContentType, CustomEntry } from "../lib/types";
 
 const TYPE_LABEL: Record<ContentType, string> = {
 	config: "Config",
@@ -173,7 +177,7 @@ function EntryRow({ entry }: { entry: CustomEntry }) {
 								<AlertDialogHeader>
 									<AlertDialogTitle>Delete {entry.name}?</AlertDialogTitle>
 									<AlertDialogDescription>
-										This permanently removes {formatNumber(entry.fileCount)}{" "}
+										This permanently removes {formatNumberFull(entry.fileCount)}{" "}
 										files ({formatBytes(entry.size)}) from your custom folder.
 										Consider a backup or disabling it instead.
 									</AlertDialogDescription>
@@ -198,91 +202,6 @@ function EntryRow({ entry }: { entry: CustomEntry }) {
 				</div>
 			</td>
 		</tr>
-	);
-}
-
-function BackupBar({ unavailable }: { unavailable: boolean }) {
-	const [progress, setProgress] = useState<BackupProgress | null>(null);
-	const onProgress = useCallback((p: BackupProgress) => setProgress(p), []);
-	useEvent("custom://backup", onProgress);
-	const backup = useCommand("backup_custom_folder", [], {
-		success: (b) => `Backup saved: ${b.path} (${formatBytes(b.size)})`,
-	});
-	const restore = useCommand(
-		"restore_custom_backup",
-		[keys.custom, keys.content],
-		{
-			success: (r) =>
-				`Restored ${formatNumber(r.files)} files${r.previous ? `. Previous folder kept in ${r.previous}` : ""}`,
-		}
-	);
-	const busy = backup.isPending || restore.isPending;
-	const restoring = restore.isPending;
-
-	const onBackup = async () => {
-		const dest = await pickZip(true);
-		if (dest) {
-			backup.mutate(
-				{ dest, includeTitanPacks: false },
-				{ onSettled: () => setProgress(null) }
-			);
-		}
-	};
-	const onRestore = async () => {
-		const path = await pickZip(false);
-		if (path) {
-			restore.mutate({ path }, { onSettled: () => setProgress(null) });
-		}
-	};
-
-	return (
-		<div className="flex items-center gap-2">
-			{busy && progress ? (
-				<div className="w-40">
-					<Progress
-						aria-label={restoring ? "Restore progress" : "Backup progress"}
-						value={
-							progress.filesTotal
-								? (progress.filesDone / progress.filesTotal) * 100
-								: null
-						}
-					/>
-				</div>
-			) : null}
-			<Button
-				disabled={busy || unavailable}
-				onClick={onBackup}
-				variant="outline"
-			>
-				<ArchiveIcon data-icon="inline-start" />
-				Back up
-			</Button>
-			<AlertDialog>
-				<AlertDialogTrigger
-					render={<Button disabled={busy || unavailable} variant="outline" />}
-				>
-					<ArchiveRestoreIcon data-icon="inline-start" />
-					Restore
-				</AlertDialogTrigger>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Restore a backup?</AlertDialogTitle>
-						<AlertDialogDescription>
-							Your current custom and custom_disabled folders are replaced by
-							the backup; installed Titan packs stay as they are. The replaced
-							folders are kept in tf/titan_staging/pre-restore (the three most
-							recent restores).
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction onClick={onRestore}>
-							Choose backup…
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
-		</div>
 	);
 }
 
@@ -322,6 +241,35 @@ export function CustomPage() {
 			return true;
 		});
 	}, [data, filter, query]);
+
+	// One branch per entry that ships the file. Entries come sorted the way TF2
+	// searches tf/custom, so the first one is the copy the game loads.
+	const conflictTree = useMemo<BranchedMenuSection[]>(
+		() =>
+			(data?.conflicts ?? []).slice(0, 100).map((c) => ({
+				active: c.entries[0],
+				children: c.entries.map((name, i) => ({
+					label: name,
+					meta:
+						i === 0 ? (
+							<span className="bg-success/15 text-success rounded-full px-2 py-0.5 text-[11px] font-semibold">
+								Loaded
+							</span>
+						) : (
+							<span className="text-muted-foreground text-[11px]">
+								Overridden
+							</span>
+						),
+					title: `Show ${name} in its folder`,
+					value: name,
+				})),
+				key: c.path,
+				label: c.path,
+				meta: `${c.entries.length} entries`,
+				title: c.path,
+			})),
+		[data]
+	);
 
 	return (
 		<>
@@ -450,22 +398,19 @@ export function CustomPage() {
 							Conflicts
 						</h2>
 						<p className="text-muted-foreground text-xs">
-							These files exist in more than one enabled entry; TF2 loads the
-							first one alphabetically.
+							These files are in more than one enabled entry. TF2 loads the
+							first one alphabetically. Click an entry to show it in its folder.
 						</p>
-						<ul className="divide-border bg-card divide-y rounded-2xl text-xs">
-							{data.conflicts.slice(0, 100).map((c) => (
-								<li
-									className="flex justify-between gap-4 px-4 py-2"
-									key={c.path}
-								>
-									<span className="selectable truncate">{c.path}</span>
-									<span className="text-muted-foreground shrink-0">
-										{c.entries.join(" · ")}
-									</span>
-								</li>
-							))}
-						</ul>
+						<div className="bg-card rounded-2xl px-4 py-2">
+							<BranchedMenu
+								aria-label="Conflicting files"
+								defaultOpen={[0, 1, 2]}
+								onSelect={(_, child) =>
+									open.mutate({ enabled: true, name: child.value })
+								}
+								sections={conflictTree}
+							/>
+						</div>
 						{data.conflictCount > 100 ? (
 							<p className="text-muted-foreground text-xs">
 								…and {formatNumber(data.conflictCount - 100)} more

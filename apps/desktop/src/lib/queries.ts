@@ -25,6 +25,14 @@ export const useCustom = () =>
 		queryKey: keys.custom,
 		retry: false,
 	});
+/** Old Titan 2 DLC in tf/custom; scanned only once TF2 is found. */
+export const useLegacy = (enabled: boolean) =>
+	useQuery({
+		enabled,
+		queryFn: () => call("scan_legacy_content"),
+		queryKey: keys.legacy,
+		retry: false,
+	});
 /** Polled every 30 s only while the live stream is not open; `servers` hints refresh it. */
 export function useServers() {
 	const refetchInterval = useLivePoll(30_000);

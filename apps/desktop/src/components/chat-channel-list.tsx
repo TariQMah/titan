@@ -1,37 +1,173 @@
 import type { ChatChannel } from "@hype/contracts/chat";
+import type { ChannelFilter, ChannelState } from "@hype/contracts/chat-view";
+import {
+	CHANNEL_FILTERS,
+	channelName,
+	channelState,
+	channelSubline,
+	filterChannels,
+	filterCounts,
+	matchesChannel,
+	slotsLabel,
+	slotsText,
+} from "@hype/contracts/chat-view";
+import { Button } from "@hype/ui/components/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuTrigger,
+} from "@hype/ui/components/dropdown-menu";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+} from "@hype/ui/components/input-group";
 import { cn } from "cn";
-import { SearchIcon } from "lucide-react";
-import { useState } from "react";
+import { ChevronDownIcon, SearchIcon } from "lucide-react";
+import { useDeferredValue, useState } from "react";
 
-import { channelPreview, isUnread, matchesSearch } from "../lib/chat";
-import { useReadMarks } from "../lib/chat-store";
-import { timeAgo } from "../lib/format";
+import { formatNumber } from "../lib/format";
 import { ChannelAvatar } from "./chat-parts";
 
-/** "3m", "2h", "now": the time beside a channel's newest message. */
-const AGO_SUFFIX = / ago$/u;
-const shortAgo = (iso: string) =>
-	timeAgo(iso).replace(AGO_SUFFIX, "").replace("just now", "now");
+// The chat page's left pane, as on the website (chat/channel-list-pane,
+// channel-row, channel-filter-menu, search-pill): the title with the
+// "Show" filter, the round search, then Global and the servers.
 
-const ROW =
-	"flex shrink-0 items-center gap-3 rounded-2xl text-left size-14 justify-center min-[1000px]:h-auto min-[1000px]:w-full min-[1000px]:justify-start min-[1000px]:px-3 min-[1000px]:py-2.5";
+const STATE_DOT: Record<ChannelState, string> = {
+	empty: "bg-muted-foreground/50",
+	filling: "bg-warning",
+	playing: "bg-success",
+	unavailable: "bg-muted-foreground/30",
+};
 
-/** The unread dot, on the avatar in the rail and at the row's end otherwise. */
-function UnreadDot({ className }: { className?: string }) {
+const EMPTY_TEXT: Record<ChannelFilter, string> = {
+	all: "No channels right now. Try again in a minute.",
+	empty: "Every open server has players right now.",
+	players: "Nobody is on a server right now.",
+};
+
+const labelOf = (filter: ChannelFilter) =>
+	CHANNEL_FILTERS.find((f) => f.id === filter)?.label ?? "All";
+
+function FilterMenu({
+	counts,
+	onChange,
+	value,
+}: {
+	counts: Record<ChannelFilter, number>;
+	onChange: (filter: ChannelFilter) => void;
+	value: ChannelFilter;
+}) {
 	return (
-		<span
-			aria-hidden="true"
-			className={cn("bg-brand size-2.5 shrink-0 rounded-full", className)}
-		/>
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				render={
+					<Button
+						aria-label={`Show: ${labelOf(value)}`}
+						className="h-9 rounded-full px-3.5 text-[15px] font-bold"
+						variant="outline"
+					/>
+				}
+			>
+				{labelOf(value)}
+				<ChevronDownIcon aria-hidden="true" />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
+				<DropdownMenuRadioGroup
+					onValueChange={(next) => onChange(next as ChannelFilter)}
+					value={value}
+				>
+					{CHANNEL_FILTERS.map((filter) => (
+						<DropdownMenuRadioItem
+							className="rounded-lg py-2 pl-2.5 text-[15px]"
+							key={filter.id}
+							value={filter.id}
+						>
+							<span className="flex-1">{filter.label}</span>
+							<span className="text-muted-foreground tabular-nums">
+								{formatNumber(counts[filter.id])}
+							</span>
+						</DropdownMenuRadioItem>
+					))}
+				</DropdownMenuRadioGroup>
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+function ChannelRow({
+	active,
+	channel,
+	onSelect,
+}: {
+	active: boolean;
+	channel: ChatChannel;
+	onSelect: (id: string) => void;
+}) {
+	if (!channel.joinable) {
+		return (
+			<li
+				aria-disabled="true"
+				className="flex items-center gap-3 rounded-2xl px-3 py-2.5 opacity-60"
+				title="This server is offline"
+			>
+				<ChannelAvatar channel={channel} />
+				<span className="min-w-0 flex-1">
+					<span className="text-muted-foreground block truncate text-[15px] font-bold">
+						Unavailable
+					</span>
+					<span className="text-muted-foreground block truncate text-sm">
+						Server is offline
+					</span>
+				</span>
+			</li>
+		);
+	}
+	const name = channelName(channel);
+	return (
+		<li>
+			<button
+				aria-current={active ? "true" : undefined}
+				className={cn(
+					"hover:bg-tint focus-visible:ring-ring flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2",
+					active && "bg-tint"
+				)}
+				data-chat-channel
+				onClick={() => onSelect(channel.id)}
+				title={name}
+				type="button"
+			>
+				<ChannelAvatar channel={channel} />
+				<span className="min-w-0 flex-1">
+					<span className="flex items-baseline justify-between gap-2">
+						<span className="truncate text-[15px] font-bold">{name}</span>
+						<span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+							<span aria-hidden="true">{slotsText(channel)}</span>
+							<span className="sr-only">{slotsLabel(channel)}</span>
+						</span>
+					</span>
+					<span className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-sm">
+						<span
+							aria-hidden="true"
+							className={cn(
+								"inline-block size-2 shrink-0 rounded-full",
+								STATE_DOT[channelState(channel)]
+							)}
+						/>
+						<span className="truncate">{channelSubline(channel)}</span>
+					</span>
+				</span>
+			</button>
+		</li>
 	);
 }
 
 /**
- * Channels on a card, like the website's list pane: a search pill on top,
- * then rows with a round avatar, the name, the newest line and its time, and
- * a brand dot when there is something new. Servers that are offline stay
- * listed, dimmed, as on the website. Below 1000 px wide it is a 72 px rail of
- * avatars (names stay the buttons' accessible names and tooltips).
+ * The list pane: "Chat" with the filter pill, the search pill, then the
+ * channels (offline servers stay listed, dimmed). Search matches a name, a
+ * map or a country; the filter counts come from the whole list.
  */
 export function ChannelList({
 	channels,
@@ -40,107 +176,73 @@ export function ChannelList({
 }: {
 	channels: ChatChannel[];
 	onSelect: (id: string) => void;
-	selected: string;
+	selected: string | null;
 }) {
-	const [query, setQuery] = useState("");
-	const read = useReadMarks();
-	const shown = channels.filter((c) => matchesSearch(c, query));
+	const [search, setSearch] = useState("");
+	const [filter, setFilter] = useState<ChannelFilter>("all");
+	const q = useDeferredValue(search.trim());
+	const shown = filterChannels(
+		channels.filter((c) => matchesChannel(c, q)),
+		filter
+	);
 	return (
-		<nav
-			aria-label="Chat channels"
-			className="bg-card flex w-[72px] shrink-0 flex-col gap-1 overflow-hidden rounded-2xl py-2 min-[1000px]:w-[280px]"
-		>
-			<label className="bg-input focus-within:ring-ring mx-3 mb-1 hidden h-10 shrink-0 items-center gap-2 rounded-full px-3.5 focus-within:ring-2 min-[1000px]:flex">
-				<SearchIcon
-					aria-hidden="true"
-					className="text-muted-foreground size-4 shrink-0"
-				/>
-				<input
-					aria-label="Search servers"
-					className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
-					onChange={(event) => setQuery(event.target.value)}
-					placeholder="Search servers"
-					type="search"
-					value={query}
-				/>
-			</label>
-			<ul className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-2 min-[1000px]:items-stretch">
+		<nav aria-label="Chat channels" className="flex h-full flex-col">
+			<div className="space-y-3 px-4 pt-5 pb-3">
+				<div className="flex items-center justify-between gap-3">
+					<h2 className="font-display text-[28px] leading-none font-extrabold uppercase">
+						Chat
+					</h2>
+					<FilterMenu
+						counts={filterCounts(channels)}
+						onChange={setFilter}
+						value={filter}
+					/>
+				</div>
+				<InputGroup className="h-10 rounded-full">
+					<InputGroupAddon className="pl-3.5">
+						<SearchIcon aria-hidden="true" />
+					</InputGroupAddon>
+					<InputGroupInput
+						aria-label="Search servers"
+						className="text-[15px]"
+						onChange={(event) => setSearch(event.target.value)}
+						placeholder="Search servers"
+						type="search"
+						value={search}
+					/>
+				</InputGroup>
+			</div>
+			<div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
 				{shown.length === 0 ? (
-					<li className="text-muted-foreground px-3 py-6 text-center text-sm">
-						No servers match "{query.trim()}".
-					</li>
-				) : null}
-				{shown.map((c) => {
-					const unread = c.id !== selected && isUnread(c, read[c.id]);
-					if (!c.joinable) {
-						return (
-							<li
-								className={cn(ROW, "opacity-60")}
+					<div className="space-y-3 px-3 py-6 text-center">
+						<p className="text-muted-foreground text-sm">
+							{q
+								? "No server matches that search. Try a map, a country or part of a name."
+								: EMPTY_TEXT[filter]}
+						</p>
+						{filter === "all" ? null : (
+							<Button
+								onClick={() => setFilter("all")}
+								size="sm"
+								variant="outline"
+							>
+								Show all channels
+							</Button>
+						)}
+					</div>
+				) : (
+					<ul aria-label="Channels" className="space-y-0.5">
+						{shown.map((c) => (
+							<ChannelRow
+								active={c.id === selected}
+								channel={c}
 								key={c.id}
-								title={`${c.name}: server is offline`}
-							>
-								<ChannelAvatar channel={c} />
-								<span className="min-w-0 flex-1 max-[999px]:sr-only">
-									<span className="block truncate text-[15px] font-semibold">
-										{c.name}
-									</span>
-									<span className="text-muted-foreground block truncate text-sm">
-										Unavailable · server is offline
-									</span>
-								</span>
-							</li>
-						);
-					}
-					return (
-						<li className="contents" key={c.id}>
-							<button
-								aria-current={c.id === selected ? "true" : undefined}
-								aria-label={unread ? `${c.name}, unread` : c.name}
-								className={cn(
-									ROW,
-									"focus-visible:ring-ring relative transition-colors outline-none focus-visible:ring-2",
-									c.id === selected ? "bg-tint" : "hover:bg-tint"
-								)}
-								onClick={() => onSelect(c.id)}
-								title={c.name}
-								type="button"
-							>
-								<ChannelAvatar channel={c} />
-								{unread ? (
-									<UnreadDot className="ring-card absolute top-2.5 right-2.5 ring-2 min-[1000px]:hidden" />
-								) : null}
-								<span className="min-w-0 flex-1 max-[999px]:sr-only">
-									<span className="flex items-baseline justify-between gap-2">
-										<span className="truncate text-[15px] font-semibold">
-											{c.name}
-										</span>
-										{c.last ? (
-											<span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-												{shortAgo(c.last.at)}
-											</span>
-										) : null}
-									</span>
-									<span className="flex items-center gap-2">
-										<span
-											className={cn(
-												"block min-w-0 flex-1 truncate text-sm",
-												unread
-													? "text-foreground font-medium"
-													: "text-muted-foreground"
-											)}
-										>
-											{channelPreview(c)}
-										</span>
-										{unread ? (
-											<UnreadDot className="max-[999px]:hidden" />
-										) : null}
-									</span>
-								</span>
-							</button>
-						</li>
-					);
-				})}
-			</ul>
+								onSelect={onSelect}
+							/>
+						))}
+					</ul>
+				)}
+			</div>
 		</nav>
 	);
 }

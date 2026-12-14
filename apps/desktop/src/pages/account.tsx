@@ -13,7 +13,12 @@ import { AccountNotifications } from "../components/account-notifications";
 import { AccountSessions } from "../components/account-sessions";
 import { PageBody, PageHeader, Stat } from "../components/page";
 import { SignInPrompt } from "../components/sign-in-prompt";
-import { formatCredits, formatNumber } from "../lib/format";
+import {
+	formatCredits,
+	formatCreditsFull,
+	formatNumber,
+	formatNumberFull,
+} from "../lib/format";
 import { shownImage } from "../lib/images";
 import { keys, useAccount, useCommand } from "../lib/queries";
 import { errorMessage } from "../lib/tauri";
@@ -128,13 +133,26 @@ export function AccountPage() {
 					</div>
 				</div>
 				<div className="grid grid-cols-4 gap-3">
-					<Stat label="Credits" value={formatCredits(balances.credits ?? 0)} />
-					<Stat label="Gems" value={formatNumber(balances.gems ?? 0)} />
 					<Stat
+						exact={formatCreditsFull(balances.credits ?? 0)}
+						label="Credits"
+						value={formatCredits(balances.credits ?? 0)}
+					/>
+					<Stat
+						exact={formatNumberFull(balances.gems ?? 0)}
+						label="Gems"
+						value={formatNumber(balances.gems ?? 0)}
+					/>
+					<Stat
+						exact={formatNumberFull(balances.luckycoins ?? 0)}
 						label="Lucky coins"
 						value={formatNumber(balances.luckycoins ?? 0)}
 					/>
-					<Stat label="Tokens" value={formatNumber(balances.tokens ?? 0)} />
+					<Stat
+						exact={formatNumberFull(balances.tokens ?? 0)}
+						label="Tokens"
+						value={formatNumber(balances.tokens ?? 0)}
+					/>
 				</div>
 				<AccountNotifications unread={me.unreadNotifications} />
 				<AccountSessions />

@@ -71,6 +71,12 @@ bun run tauri build --debug      # faster debug build
 bun run tauri build --no-bundle  # binary only
 ```
 
+`bun run tauri` is `scripts/tauri.mjs`: for `tauri build` it remaps the
+builder's CARGO_HOME, RUSTUP_HOME and repository folder (`--remap-path-prefix`
+in CARGO_ENCODED_RUSTFLAGS) so the panic-location paths rustc writes into the
+binary carry no home folder or account name. Build releases through it, not
+with a bare `cargo build`.
+
 | OS | Output (`src-tauri/target/release/bundle/`) |
 | --- | --- |
 | Windows | `msi/`, `nsis/` |

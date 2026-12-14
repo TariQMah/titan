@@ -166,6 +166,24 @@ pub async fn chat_send(state: State<'_, AppState>, channel: String, message: Str
     api::send_json(&state, reqwest::Method::POST, "/chat/messages", Some(&body), &key).await
 }
 
+/// `DELETE /api/chat/messages/:id`: staff only (the server checks the role).
+#[tauri::command]
+pub async fn chat_delete(state: State<'_, AppState>, id: String) -> AppResult<Value> {
+    require_session(&state).await?;
+    if !is_object_id(&id) {
+        return Err(AppError::invalid("invalid message id"));
+    }
+    let path = format!("/chat/messages/{id}");
+    api::send_json(&state, reqwest::Method::DELETE, &path, None, &api::new_idempotency_key()).await
+}
+
+/// `GET /api/chat/emotes`: the whole catalogue, for the composer's emote menu.
+#[tauri::command]
+pub async fn chat_emotes(state: State<'_, AppState>) -> AppResult<Value> {
+    require_session(&state).await?;
+    api::get_json_limited(&state, "/chat/emotes", api::MAX_JSON_BYTES).await
+}
+
 /// Streams `GET /api/chat/stream` of `channel` to the webview as stream `id`;
 /// resolves when it ends (dropped, closed by the server, or ended by
 /// `chat_stream_close` or the next `chat_stream`). `live` is the channel's

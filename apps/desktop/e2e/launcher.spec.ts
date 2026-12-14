@@ -8,6 +8,16 @@ async function open(page: Page, hash: string, mocks: string[]) {
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
+/** Chat opens on the welcome; "Start chatting" opens Global. */
+async function startChat(page: Page) {
+	await page.getByRole("button", { name: "Start chatting" }).click();
+}
+
+const channelsOf = (page: Page) =>
+	page
+		.getByRole("navigation", { name: "Chat channels" })
+		.getByRole("list", { name: "Channels" });
+
 test.describe("chat", () => {
 	test("signed out: sign-in prompt, no channels", async ({ page }) => {
 		await open(page, "chat", []);
@@ -19,10 +29,14 @@ test.describe("chat", () => {
 		).toHaveCount(0);
 	});
 
-	test("reads a channel with emotes and pages older messages", async ({
+	test("opens on the welcome, then reads Global with emotes and pages older messages", async ({
 		page,
 	}) => {
 		await open(page, "chat", ["signed-in"]);
+		await expect(
+			page.getByRole("heading", { name: "Chat with every server" })
+		).toBeVisible();
+		await startChat(page);
 		const log = page.getByRole("log", { name: "Global messages" });
 		await expect(log.getByText("on my way, launching now")).toBeVisible();
 		await expect(log.getByRole("img", { name: ":happy:" })).toBeVisible();
@@ -32,6 +46,10 @@ test.describe("chat", () => {
 		await expect(
 			log.getByRole("button", { name: "Older messages" })
 		).toHaveCount(0);
+		// Not staff: no delete buttons.
+		await expect(
+			log.getByRole("button", { name: "Delete message" })
+		).toHaveCount(0);
 	});
 
 	test("shows only what the API returns: no sample or seed messages", async ({
@@ -39,9 +57,10 @@ test.describe("chat", () => {
 	}) => {
 		// `chat-empty` answers like the real API on a quiet day: Global, no lines.
 		await open(page, "chat", ["signed-in", "chat-empty"]);
-		const nav = page.getByRole("navigation", { name: "Chat channels" });
-		await expect(nav.getByRole("button")).toHaveCount(1);
-		await expect(nav.getByRole("button", { name: "Global" })).toBeVisible();
+		await expect(channelsOf(page).getByRole("button")).toHaveCount(1);
+		await channelsOf(page)
+			.getByRole("button", { name: /Global/u })
+			.click();
 		const log = page.getByRole("log", { name: "Global messages" });
 		await expect(log.getByText("No messages yet. Say hi!")).toBeVisible();
 		await expect(log.getByRole("listitem")).toHaveCount(0);
@@ -59,14 +78,26 @@ test.describe("chat", () => {
 		}
 	});
 
+	test("no channels at all: says so, no rows", async ({ page }) => {
+		await open(page, "chat", ["signed-in", "chat-no-channels"]);
+		const nav = page.getByRole("navigation", { name: "Chat channels" });
+		await expect(
+			nav.getByText("No channels right now. Try again in a minute.")
+		).toBeVisible();
+		await expect(nav.getByRole("list", { name: "Channels" })).toHaveCount(0);
+	});
+
 	test("sends with Enter and shows the reply from the next poll", async ({
 		page,
 	}) => {
 		await open(page, "chat", ["signed-in"]);
+		await startChat(page);
 		const box = page.getByRole("textbox", { name: "Message" });
-		const send = page.getByRole("button", { name: "Send" });
-		await expect(send).toBeDisabled();
+		const send = page.getByRole("button", { name: "Send message" });
+		// As on the website: the send button comes with the text.
+		await expect(send).toHaveCount(0);
 		await box.fill("hello from the launcher");
+		await expect(send).toBeEnabled();
 		await box.press("Shift+Enter");
 		await box.pressSequentially("second line");
 		await box.press("Enter");
@@ -84,23 +115,70 @@ test.describe("chat", () => {
 
 	test("a message over 500 characters can't be sent", async ({ page }) => {
 		await open(page, "chat", ["signed-in"]);
+		await startChat(page);
 		const box = page.getByRole("textbox", { name: "Message" });
 		await box.fill("a".repeat(501));
 		await expect(page.getByText("501/500")).toBeVisible();
-		await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+		await expect(
+			page.getByRole("button", { name: "Send message" })
+		).toBeDisabled();
+	});
+
+	test("the emote menu puts an emote at the cursor", async ({ page }) => {
+		await open(page, "chat", ["signed-in"]);
+		await startChat(page);
+		const box = page.getByRole("textbox", { name: "Message" });
+		await box.fill("gg");
+		await page.getByRole("button", { name: "Emotes" }).click();
+		for (const title of ["My Emotes", "My Favourites", "All Emotes"]) {
+			await expect(page.getByText(title, { exact: true })).toBeVisible();
+		}
+		await expect(
+			page.getByRole("button", { name: "Manage emotes" })
+		).toBeVisible();
+		await page.getByRole("button", { name: ":happy:" }).click();
+		await expect(box).toHaveValue("gg:happy:");
+		await expect(box).toBeFocused();
+	});
+
+	test("emotes that fail to load say so, with Retry", async ({ page }) => {
+		await open(page, "chat", ["signed-in", "emotes-error"]);
+		await startChat(page);
+		await page.getByRole("button", { name: "Emotes" }).click();
+		await expect(page.getByText("Couldn't load emotes.")).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+	});
+
+	test("staff can delete a line; it leaves the thread", async ({ page }) => {
+		await open(page, "chat", ["signed-in", "staff"]);
+		await startChat(page);
+		const log = page.getByRole("log", { name: "Global messages" });
+		const line = log.getByText("upgrade crit resist before the tank");
+		await expect(line).toBeVisible();
+		const row = line.locator(
+			"xpath=ancestor::div[contains(@class,'group/msg')]"
+		);
+		await row.hover();
+		await row.getByRole("button", { name: "Delete message" }).click();
+		await expect(line).toHaveCount(0);
+		await expect(log.getByText("on my way, launching now")).toBeVisible();
 	});
 
 	test("switching channels shows that channel; offline servers are dimmed, not buttons", async ({
 		page,
 	}) => {
 		await open(page, "chat", ["signed-in"]);
-		const nav = page.getByRole("navigation", { name: "Chat channels" });
-		await expect(nav.getByRole("button", { name: /SG - MvM/u })).toHaveCount(0);
-		await expect(
-			nav.getByTitle(/SG - MvM x10: server is offline/u)
-		).toBeVisible();
-		await nav.getByRole("button", { name: /US - MvM x100/u }).click();
-		const log = page.getByRole("log", { name: /US - MvM x100/u });
+		const list = channelsOf(page);
+		await expect(list.getByRole("button", { name: /SG - MvM/u })).toHaveCount(
+			0
+		);
+		const offline = list.getByTitle("This server is offline");
+		await expect(offline).toBeVisible();
+		await expect(offline).toContainText("Unavailable");
+		await list.getByRole("button", { name: /US - MvM x100/u }).click();
+		const log = page.getByRole("log", { name: "US - MvM x100 messages" });
 		await expect(log.getByText("wave 4 tank incoming")).toBeVisible();
 		await expect(log.getByText("on my way, launching now")).toHaveCount(0);
 	});
@@ -109,6 +187,7 @@ test.describe("chat", () => {
 		page,
 	}) => {
 		await open(page, "chat", ["signed-in", "chat-send-fails"]);
+		await startChat(page);
 		const box = page.getByRole("textbox", { name: "Message" });
 		await box.fill("does this go through");
 		await box.press("Enter");
@@ -125,7 +204,8 @@ test.describe("chat", () => {
 		page,
 	}) => {
 		await open(page, "chat", ["signed-in", "chat-send-fails"]);
-		const nav = page.getByRole("navigation", { name: "Chat channels" });
+		await startChat(page);
+		const list = channelsOf(page);
 		const box = page.getByRole("textbox", { name: "Message" });
 		await box.fill("kept across channels");
 		await box.press("Enter");
@@ -134,12 +214,12 @@ test.describe("chat", () => {
 			global.getByRole("button", { name: "Not sent. Retry" })
 		).toBeVisible();
 		// Another channel does not show it...
-		await nav.getByRole("button", { name: /US - MvM x100/u }).click();
-		const us = page.getByRole("log", { name: /US - MvM x100/u });
+		await list.getByRole("button", { name: /US - MvM x100/u }).click();
+		const us = page.getByRole("log", { name: "US - MvM x100 messages" });
 		await expect(us.getByText("wave 4 tank incoming")).toBeVisible();
 		await expect(us.getByText("kept across channels")).toHaveCount(0);
 		// ...and coming back, it is still there, faded, with Retry.
-		await nav.getByRole("button", { name: /Global/u }).click();
+		await list.getByRole("button", { name: /Global/u }).click();
 		await expect(global.getByText("kept across channels")).toBeVisible();
 		const retry = global.getByRole("button", { name: "Not sent. Retry" });
 		await retry.click();
@@ -147,26 +227,11 @@ test.describe("chat", () => {
 		await expect(global.getByText("kept across channels")).toHaveCount(1);
 	});
 
-	test("the message box rings for keyboard focus only", async ({ page }) => {
-		await open(page, "chat", ["signed-in"]);
-		const box = page.getByRole("textbox", { name: "Message" });
-		const field = box.locator("..");
-		await box.click();
-		await expect(box).toBeFocused();
-		await expect(field).not.toHaveClass(/\bring-2\b/u);
-		await box.blur();
-		await expect(field).not.toHaveClass(/\bring-2\b/u);
-		// Focus that follows a Tab press is keyboard focus.
-		await page.keyboard.press("Tab");
-		await box.focus();
-		await expect(box).toBeFocused();
-		await expect(field).toHaveClass(/\bring-2\b/u);
-	});
-
 	test("a lost connection shows Reconnecting on the thread", async ({
 		page,
 	}) => {
 		await open(page, "chat", ["signed-in", "chat-offline"]);
+		await startChat(page);
 		await expect(
 			page.getByRole("status").filter({ hasText: "Reconnecting…" })
 		).toBeVisible({ timeout: 10_000 });
@@ -174,8 +239,7 @@ test.describe("chat", () => {
 
 	test("the header counts who is in the channel", async ({ page }) => {
 		await open(page, "chat", ["signed-in"]);
-		await page
-			.getByRole("navigation", { name: "Chat channels" })
+		await channelsOf(page)
 			.getByRole("button", { name: /US - MvM x100/u })
 			.click();
 		await page
@@ -184,43 +248,72 @@ test.describe("chat", () => {
 		await expect(page.getByText("In this channel")).toBeVisible();
 	});
 
-	test("below 1000 px the channel list is a 72 px rail", async ({ page }) => {
+	test("both panes fit the smallest window; the list widens with it", async ({
+		page,
+	}) => {
 		await page.setViewportSize({ height: 600, width: 900 });
 		await open(page, "chat", ["signed-in"]);
 		const nav = page.getByRole("navigation", { name: "Chat channels" });
+		const pane = nav.locator("..");
 		await expect(nav).toBeVisible();
-		expect((await nav.boundingBox())?.width).toBe(72);
-		// Each server has its own initials, the full name as label and tooltip.
-		for (const { initials, name } of [
-			{ initials: "US", name: "US - MvM x100" },
-			{ initials: "DE", name: "DE - MvM x1000" },
-		]) {
-			const row = nav.getByRole("button", { name });
-			await expect(row).toHaveAttribute("title", name);
-			await expect(row.getByText(initials, { exact: true })).toBeVisible();
-		}
-		await expect(nav.getByText("SG", { exact: true })).toBeVisible();
+		expect((await pane.boundingBox())?.width).toBe(260);
+		await startChat(page);
+		await expect(nav).toBeVisible();
 		await expect(
 			page.getByRole("textbox", { name: "Message" })
 		).toBeInViewport();
-		await page.setViewportSize({ height: 760, width: 1180 });
-		await expect.poll(async () => (await nav.boundingBox())?.width).toBe(280);
 		await expect(
-			nav.getByRole("searchbox", { name: "Search servers" })
-		).toBeVisible();
+			page.getByRole("button", { name: "Back to channels" })
+		).toBeHidden();
+		// Each server shows its flag and its name, with the map underneath.
+		const de = channelsOf(page).getByRole("button", { name: /DE - MvM/u });
+		await expect(de).toHaveAttribute("title", "DE - MvM x1000");
+		await expect(de).toContainText("mvm_grand_canyon");
+		await page.setViewportSize({ height: 760, width: 1180 });
+		await expect.poll(async () => (await pane.boundingBox())?.width).toBe(340);
 	});
 
-	test("search narrows the channel list", async ({ page }) => {
+	test("too narrow for both: the list first, a channel with a back button", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ height: 600, width: 760 });
+		await open(page, "chat", ["signed-in"]);
+		const nav = page.getByRole("navigation", { name: "Chat channels" });
+		await channelsOf(page)
+			.getByRole("button", { name: /US - MvM x100/u })
+			.click();
+		await expect(nav).toBeHidden();
+		await page.getByRole("button", { name: "Back to channels" }).click();
+		await expect(nav).toBeVisible();
+	});
+
+	test("search narrows the channel list; the filter picks busy servers", async ({
+		page,
+	}) => {
 		await page.setViewportSize({ height: 760, width: 1180 });
 		await open(page, "chat", ["signed-in"]);
 		const nav = page.getByRole("navigation", { name: "Chat channels" });
-		await nav.getByRole("searchbox", { name: "Search servers" }).fill("canyon");
-		await expect(nav.getByRole("button")).toHaveCount(1);
+		const search = nav.getByRole("searchbox", { name: "Search servers" });
+		await search.fill("canyon");
+		await expect(channelsOf(page).getByRole("button")).toHaveCount(1);
 		await expect(
-			nav.getByRole("button", { name: /DE - MvM x1000/u })
+			channelsOf(page).getByRole("button", { name: /DE - MvM x1000/u })
 		).toBeVisible();
-		await nav.getByRole("searchbox", { name: "Search servers" }).fill("zzz");
-		await expect(nav.getByText('No servers match "zzz".')).toBeVisible();
+		await search.fill("zzz");
+		await expect(
+			nav.getByText(
+				"No server matches that search. Try a map, a country or part of a name."
+			)
+		).toBeVisible();
+		await search.fill("");
+		await nav.getByRole("button", { name: "Show: All" }).click();
+		await page.getByRole("menuitemradio", { name: /Has players/u }).click();
+		await expect(
+			nav.getByRole("button", { name: "Show: Has players" })
+		).toBeVisible();
+		await expect(
+			channelsOf(page).getByTitle("This server is offline")
+		).toHaveCount(0);
 	});
 
 	test("channels that fail to load show an error with a retry", async ({

@@ -388,9 +388,7 @@ export function ContentPage() {
 	};
 
 	const freeSpace =
-		data?.freeSpace === null || data?.freeSpace === undefined
-			? "-"
-			: formatBytes(data.freeSpace);
+		typeof data?.freeSpace === "number" ? formatBytes(data.freeSpace) : "-";
 	const active = Object.values(progress).filter(
 		(event): event is ProgressEvent =>
 			Boolean(event) && isActivePhase(event?.phase)

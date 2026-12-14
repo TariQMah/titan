@@ -1,0 +1,240 @@
+/*
+ * Branched menu (components/branched-menu.tsx), after React Bits' Branched
+ * Menu, in the app's theme. Lines are a solid mix with the card colour so
+ * the joints of overlapping branches never darken.
+ */
+.branched-menu {
+	--bm-ink: var(--foreground);
+	--bm-muted: var(--muted-foreground);
+	--bm-accent: var(--success);
+	--bm-line: color-mix(in oklab, var(--muted-foreground) 35%, var(--card));
+	--bm-line-w: 1.5;
+	--bm-head: 34px;
+	--bm-row: 32px;
+	--bm-indent: 40px;
+	--bm-draw: 400ms;
+	--bm-fold: 300ms;
+	--bm-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding-left: 14px;
+	font-size: 13px;
+	line-height: 1.2;
+	color: var(--bm-ink);
+}
+
+.branched-menu::before {
+	position: absolute;
+	top: 8px;
+	bottom: 0;
+	left: 0;
+	width: 2px;
+	content: "";
+	background: linear-gradient(
+		to bottom,
+		var(--bm-line) 0%,
+		var(--bm-line) 55%,
+		transparent 100%
+	);
+	border-radius: 1px;
+}
+
+.branched-menu__section {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.branched-menu__marker {
+	position: absolute;
+	top: calc((var(--bm-head) - 16px) / 2);
+	left: -14px;
+	z-index: 1;
+	width: 2px;
+	height: 16px;
+	background: var(--bm-accent);
+	border-radius: 1px;
+	opacity: 0;
+	transition: opacity 150ms ease;
+}
+
+.branched-menu__section[data-open] .branched-menu__marker {
+	opacity: 1;
+}
+
+.branched-menu__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-width: 0;
+	height: var(--bm-head);
+	margin: 0;
+	padding: 0 4px 0 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--bm-muted);
+	font: inherit;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color 200ms ease;
+}
+
+.branched-menu__head:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
+.branched-menu__section[data-open] .branched-menu__head {
+	color: var(--bm-ink);
+}
+
+.branched-menu__head-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.branched-menu__head-meta {
+	flex: none;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--bm-muted);
+	white-space: nowrap;
+}
+
+.branched-menu__chevron {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	color: var(--bm-muted);
+	transition: transform var(--bm-fold) var(--bm-ease-out);
+}
+
+.branched-menu__section[data-open] .branched-menu__chevron {
+	transform: rotate(90deg);
+}
+
+.branched-menu__body {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows var(--bm-fold) var(--bm-ease-out);
+}
+
+.branched-menu__section[data-open] .branched-menu__body {
+	grid-template-rows: 1fr;
+}
+
+.branched-menu__fold {
+	min-height: 0;
+	overflow: hidden;
+}
+
+.branched-menu__tree {
+	position: relative;
+	box-sizing: border-box;
+	padding: 6px 0;
+}
+
+.branched-menu__lines {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: visible;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 200ms ease;
+}
+
+.branched-menu__section[data-open] .branched-menu__lines {
+	opacity: 1;
+	transition: opacity 250ms ease 100ms;
+}
+
+.branched-menu__base,
+.branched-menu__reach {
+	fill: none;
+	stroke-width: var(--bm-line-w);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.branched-menu__base {
+	stroke: var(--bm-line);
+}
+
+.branched-menu__reach {
+	stroke: var(--bm-accent);
+	transition: stroke-dashoffset var(--bm-draw) var(--bm-ease-out) 80ms;
+}
+
+.branched-menu__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	height: var(--bm-row);
+	margin: 0;
+	padding: 0 4px 0 var(--bm-indent);
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--bm-muted);
+	font: inherit;
+	text-align: left;
+	-webkit-tap-highlight-color: transparent;
+	transition: color 200ms ease;
+}
+
+button.branched-menu__item {
+	cursor: pointer;
+}
+
+.branched-menu__item[data-active] {
+	font-weight: 600;
+	color: var(--bm-ink);
+}
+
+.branched-menu__label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.branched-menu__meta {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+}
+
+.branched-menu__item:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.branched-menu__head:hover,
+	button.branched-menu__item:hover {
+		color: var(--bm-ink);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.branched-menu__body,
+	.branched-menu__chevron,
+	.branched-menu__reach {
+		transition: none;
+	}
+}
