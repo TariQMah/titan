@@ -11,6 +11,11 @@
  *     release-safe names and writes <dir>/updater-<key>.json (updater bundle +
  *     its minisign signature) when the build produced updater artifacts.
  *
+ *   bun scripts/release/desktop-assets.ts fragment --dir <platform dir> --key darwin-aarch64
+ *     Writes <dir>/updater-<key>.json for a platform directory whose bundles
+ *     were signed after the build (the sign job of desktop.yml): the updater
+ *     bundle and its `.sig`.
+ *
  *   bun scripts/release/desktop-assets.ts manifest --dir <dir> --repo owner/name --tag <tag> --version <v> [--base-url <origin>]
  *     Flattens every staged platform directory into <dir>/release and writes:
  *     - `<installer>.sha256` beside every installer (exe, msi, AppImage, deb,
@@ -220,6 +225,25 @@ export function stage(
 		writeFileSync(join(out, `updater-${key}.json`), JSON.stringify(fragment));
 	}
 	return names;
+}
+
+/**
+ * Writes `updater-<key>.json` in a platform directory whose bundles were
+ * signed after the build: the updater bundle with its `.sig` beside it.
+ */
+export function writeFragment(dir: string, key: UpdaterKey): string {
+	const names = readdirSync(dir);
+	const bundle = updaterBundle(names, key);
+	if (!bundle) {
+		throw new Error(`no signed updater bundle for ${key} in ${dir}`);
+	}
+	const fragment: UpdaterFragment = {
+		key,
+		file: bundle,
+		signature: readSignature(dir, bundle),
+	};
+	writeFileSync(join(dir, `updater-${key}.json`), JSON.stringify(fragment));
+	return bundle;
 }
 
 /** A platform's updater fragment and the files staged beside it. */
@@ -445,6 +469,12 @@ if (import.meta.main) {
 		const artifacts = JSON.parse(arg(args, "artifacts")) as string[];
 		const names = stage(artifacts, key, arg(args, "out"));
 		console.log(names.join("\n"));
+	} else if (command === "fragment") {
+		const key = arg(args, "key");
+		if (!isUpdaterKey(key)) {
+			throw new Error(`unknown updater key ${key}`);
+		}
+		console.log(writeFragment(arg(args, "dir"), key));
 	} else if (command === "manifest") {
 		const names = manifest({
 			dir: arg(args, "dir"),
@@ -461,7 +491,7 @@ if (import.meta.main) {
 		});
 		console.log(names.join("\n"));
 	} else {
-		console.error("usage: desktop-assets.ts stage|manifest …");
+		console.error("usage: desktop-assets.ts stage|fragment|manifest …");
 		process.exit(2);
 	}
 }

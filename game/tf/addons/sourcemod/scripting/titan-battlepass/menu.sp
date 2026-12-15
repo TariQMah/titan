@@ -38,7 +38,7 @@ void Menu_ShowBattlePass(int client)
 		QL_Number(g_iXp[client], xp, sizeof(xp));
 		QL_Number(g_iXpPerLevel[client], perLevel, sizeof(perLevel));
 		bool maxed = g_iMaxLevel[client] > 0 && g_iLevel[client] >= g_iMaxLevel[client];
-		menu.SetTitle("Battle Pass: %s\nEnds in %s\n \nLevel %d / %d%s\n%s / %s XP\n \nEarn Battle Pass XP by completing quests,\nchallenges and contracts.\n \n",
+		menu.SetTitle("Battle Pass: %s\nEnds in %s\n \nLevel %d / %d%s\n%s / %s XP\n \nEarn Battle Pass XP by completing contracts\nand challenges.\n \n",
 			g_sCampaign[client], endsIn, g_iLevel[client], g_iMaxLevel[client], maxed ? " (MAX)" : "", xp, perLevel);
 		menu.AddItem("web", "[Web UI: Battle Pass]");
 		menu.AddItem("track", "Reward Track");
@@ -65,7 +65,7 @@ public int Menu_BattlePassHandler(Menu menu, MenuAction action, int client, int 
 		}
 		else if (StrEqual(info, "track"))
 		{
-			TitanAPI_Get("/battlepass/current", null, Menu_OnTrack, GetClientUserId(client), BATTLEPASS_TRACK_CACHE);
+			TitanAPI_Get("/battlepass/current", null, Menu_OnTrack, GetClientUserId(client), BATTLEPASS_TRACK_CACHE, 0, BATTLEPASS_TRACK_CACHE);
 		}
 	}
 	else if (action == MenuAction_Cancel && item == MenuCancel_ExitBack)

@@ -37,7 +37,7 @@ Report an exploit as soon as you find it, and keep it to yourself. Do not use it
 
 For problems with a purchase, an order or an item, a [support ticket](/tickets/new) in the matching category is often faster, because staff can check your account directly.
 
-Related: [What happens after I report?](/help) · [Reporting docs](https://hype-docs.titan.tf/docs/help/reporting)
+Related: [What happens after I report?](/help) · [Reporting docs](https://titan.tf/docs/help/reporting)
 `,
 		featured: false,
 		legacy: false,
@@ -81,7 +81,7 @@ When you are on a Titan server, type \`/calladmin\` to call a moderator. Do not 
 
 If a staff member is abusing their powers, report them the same way.
 
-Related: [What happens after I report?](/help) · [Reporting docs](https://hype-docs.titan.tf/docs/help/reporting)
+Related: [What happens after I report?](/help) · [Reporting docs](https://titan.tf/docs/help/reporting)
 `,
 		featured: true,
 		legacy: false,
@@ -118,7 +118,7 @@ Your report opens a support ticket for staff, which you can see on your [Tickets
 
 If the problem is a player's behaviour in game rather than one piece of content, use [Report a player](/support/report) so you can add their Steam ID and video or screenshots.
 
-Related: [How do I report a player?](/help) · [Reporting docs](https://hype-docs.titan.tf/docs/help/reporting)
+Related: [How do I report a player?](/help) · [Reporting docs](https://titan.tf/docs/help/reporting)
 `,
 		featured: false,
 		legacy: false,
@@ -173,7 +173,7 @@ Reporting a player or a bug? The [Reports](/support/report) page guides you thro
 
 Reports, staff applications and sponsorship requests also open tickets, so they all show on the same page.
 
-Related: [What happens after I report someone?](/help) · [Tickets docs](https://hype-docs.titan.tf/docs/help/tickets)
+Related: [What happens after I report someone?](/help) · [Tickets docs](https://titan.tf/docs/help/tickets)
 `,
 		featured: false,
 		legacy: false,
@@ -220,7 +220,7 @@ You can also open their Steam profile from the scoreboard and copy the link.
 - Only use evidence to report, never against a player in other ways.
 - Make sure everything you send is true to the best of your knowledge.
 
-Related: [How do I report a player?](/help) · [Reporting docs](https://hype-docs.titan.tf/docs/help/reporting)
+Related: [How do I report a player?](/help) · [Reporting docs](https://titan.tf/docs/help/reporting)
 `,
 		featured: false,
 		legacy: false,
@@ -266,7 +266,7 @@ A closed ticket is never final. Reply to it to reopen it.
 - Use the player's evidence against them anywhere else.
 - Abuse a bug or exploit you reported.
 
-Related: [How do I report a player?](/help) · [What are support tickets?](/help) · [Reporting docs](https://hype-docs.titan.tf/docs/help/reporting)
+Related: [How do I report a player?](/help) · [What are support tickets?](/help) · [Reporting docs](https://titan.tf/docs/help/reporting)
 `,
 		featured: false,
 		legacy: false,

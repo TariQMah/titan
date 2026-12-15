@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 
 import { Dot, PageBody, PageHeader } from "../components/page";
+import { PlusSupport } from "../components/plus-support";
 import { serversEmptyText } from "../lib/empty-states";
 import { keys, useCommand, useServers, useSettings } from "../lib/queries";
 import { errorMessage } from "../lib/tauri";
@@ -99,8 +100,18 @@ function ServerRow({
 			<td className="text-muted-foreground truncate py-3 pr-3">
 				{server.state?.mapName || server.state?.map || "-"}
 			</td>
-			<td className="text-muted-foreground hidden truncate py-3 pr-3 min-[1100px]:table-cell">
-				{server.region || "-"}
+			<td className="text-muted-foreground hidden py-3 pr-3 min-[1100px]:table-cell">
+				<span
+					className="block truncate"
+					title={server.regionName || server.region}
+				>
+					{server.regionName || server.region || "-"}
+				</span>
+				{server.host ? (
+					<span className="block truncate text-xs" data-part="server-host">
+						{server.host}
+					</span>
+				) : null}
 			</td>
 			<td className="font-display py-3 pr-3 text-right font-extrabold tabular-nums">
 				{playersLabel(server)}
@@ -151,12 +162,13 @@ function RegionTile({
 					: "bg-card hover:bg-tint-strong"
 			)}
 			onClick={onSelect}
+			title={label}
 			type="button"
 		>
 			<span className="flex items-center justify-between gap-2">
-				<span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold">
+				<span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
 					{children}
-					{label}
+					<span className="truncate">{label}</span>
 				</span>
 				<span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
 					{players}/{slots}
@@ -200,13 +212,16 @@ export function ServersPage() {
 	);
 	const isFavorite = (s: Server) => isFavoriteIn(favorites, s);
 
-	const regions = useMemo(
-		() =>
-			[
-				...new Set((servers.data ?? []).map((s) => s.region).filter(Boolean)),
-			].sort(),
-		[servers.data]
-	);
+	/** Region code to its display name (the code when the API has none). */
+	const regions = useMemo(() => {
+		const names = new Map<string, string>();
+		for (const s of servers.data ?? []) {
+			if (s.region && !names.get(s.region)) {
+				names.set(s.region, s.regionName || s.region);
+			}
+		}
+		return [...names].sort(([a], [b]) => a.localeCompare(b));
+	}, [servers.data]);
 
 	const list = useMemo(() => {
 		const q = query.trim().toLowerCase();
@@ -306,11 +321,11 @@ export function ServersPage() {
 					>
 						<StarIcon className="fill-accent-yellow text-accent-yellow size-3.5" />
 					</RegionTile>
-					{regions.map((r) => (
+					{regions.map(([r, name]) => (
 						<RegionTile
 							active={region === r}
 							key={r}
-							label={r}
+							label={name}
 							onSelect={() => setRegion(r)}
 							{...sumPlayers(
 								(servers.data ?? []).filter((s) => s.region === r)
@@ -335,7 +350,7 @@ export function ServersPage() {
 									<th className="w-32 pt-3.5 pr-3 pb-1 font-semibold min-[1100px]:w-44">
 										Map
 									</th>
-									<th className="hidden w-32 pt-3.5 pr-3 pb-1 font-semibold min-[1100px]:table-cell">
+									<th className="hidden w-44 pt-3.5 pr-3 pb-1 font-semibold min-[1100px]:table-cell">
 										Region
 									</th>
 									<th className="w-20 pt-3.5 pr-3 pb-1 text-right font-semibold">
@@ -375,6 +390,7 @@ export function ServersPage() {
 						</table>
 					</div>
 				) : null}
+				<PlusSupport />
 			</PageBody>
 		</>
 	);

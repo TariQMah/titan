@@ -1,9 +1,9 @@
 // Desktop UI against the browser mock (`?mock=` scenarios in src/lib/mock.ts)
 // at the minimum window size (900×600). Guards the round-3 fixes: console
 // errors, axe, busy installs, settings inputs, error states, layout.
-import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+
+import { open, seriousViolations, watch } from "./helpers";
 
 const PAGES = [
 	"content",
@@ -13,39 +13,6 @@ const PAGES = [
 	"account",
 	"settings",
 ] as const;
-
-/** Console errors and failed requests seen by the page. */
-function watch(page: Page) {
-	const problems: string[] = [];
-	page.on("console", (msg) => {
-		if (msg.type() === "error" || msg.type() === "warning") {
-			problems.push(`console.${msg.type()}: ${msg.text()}`);
-		}
-	});
-	page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
-	page.on("response", (res) => {
-		if (res.status() >= 400) {
-			problems.push(`${res.status()} ${res.url()}`);
-		}
-	});
-	page.on("requestfailed", (req) =>
-		problems.push(`failed ${req.url()}: ${req.failure()?.errorText}`)
-	);
-	return problems;
-}
-
-async function open(page: Page, hash: string, mocks: string[] = []) {
-	const query = mocks.length > 0 ? `?mock=${mocks.join(",")}` : "";
-	await page.goto(`/${query}#${hash}`);
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-}
-
-async function seriousViolations(page: Page) {
-	const { violations } = await new AxeBuilder({ page }).analyze();
-	return violations
-		.filter((v) => v.impact === "serious" || v.impact === "critical")
-		.map((v) => `${v.id} (${v.nodes.length})`);
-}
 
 test.describe("every page", () => {
 	for (const id of PAGES) {
@@ -162,6 +129,41 @@ test.describe("custom folder", () => {
 			page.getByRole("progressbar", { name: "Backup progress" })
 		).toBeVisible();
 	});
+
+	test("conflicts: a branched tree that folds and fits the window", async ({
+		page,
+	}) => {
+		const problems = watch(page);
+		await open(page, "custom", ["no-auto-update"]);
+		const tree = page.getByRole("navigation", { name: "Conflicting files" });
+		const head = tree.getByRole("button", {
+			name: /scripts\/mod_textures\.txt/u,
+		});
+		await expect(head).toHaveAttribute("aria-expanded", "true");
+		// The first entry is the copy TF2 loads, the rest are overridden.
+		const rows = tree.locator('[data-open] [class~="branched-menu__item"]');
+		await expect(rows.first()).toContainText("australium-rocket");
+		await expect(rows.first()).toContainText("Loaded");
+		await expect(tree.getByText("Overridden")).toHaveCount(5);
+		// Nothing spills out of the card, whatever the path or entry names.
+		const card = await tree.evaluate((nav) => {
+			const box = nav.getBoundingClientRect();
+			return [...nav.querySelectorAll("button")].every((el) => {
+				const r = el.getBoundingClientRect();
+				return r.left >= box.left - 1 && r.right <= box.right + 1;
+			});
+		});
+		expect(card).toBe(true);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= window.innerWidth
+			)
+		).toBe(true);
+		await head.click();
+		await expect(head).toHaveAttribute("aria-expanded", "false");
+		await rows.first().click();
+		expect(problems).toEqual([]);
+	});
 });
 
 test.describe("servers", () => {
@@ -202,6 +204,18 @@ test.describe("servers", () => {
 				() => document.documentElement.scrollWidth <= window.innerWidth
 			)
 		).toBe(true);
+	});
+
+	test("regions show their names from the API, no old hosts", async ({
+		page,
+	}) => {
+		await open(page, "servers", ["no-auto-update"]);
+		await expect(
+			page.getByRole("button", { name: /Southeast Asia \(Singapore\)/u })
+		).toBeVisible();
+		await expect(page.getByText(/Hetzner|North America|Europe/u)).toHaveCount(
+			0
+		);
 	});
 
 	test("starring a server updates the UI", async ({ page }) => {

@@ -36,7 +36,7 @@ void ConTracker_Open(int client)
 		return;
 	}
 	PrintHintText(client, "Powering on ConTracker..");
-	TitanAPI_Get("/contracts/offers", null, ConTracker_OnOffers, GetClientUserId(client), CONTRACT_OFFERS_CACHE);
+	TitanAPI_Get("/contracts/offers", null, ConTracker_OnOffers, GetClientUserId(client), CONTRACT_OFFERS_CACHE, 0, CONTRACT_OFFERS_FRESH);
 }
 
 public Action ConTracker_Timer_Open(Handle timer, any userid)
@@ -99,6 +99,12 @@ void ConTracker_Main(int client, int available)
 	{
 		menu.AddItem("", "Active Contract: —\n \n", ITEMDRAW_DISABLED);
 	}
+	// One hub: the rotating contract pool (titan-quests, formerly !quests) sits
+	// next to the ConTracker contracts, as on the website.
+	if (CommandExists("sm_mycontracts"))
+	{
+		menu.AddItem("Mine", "Your Contracts (pool)");
+	}
 	if (available > 0)
 	{
 		Format(line, sizeof(line), "Limited Timed Contracts (x%d Available)", available);
@@ -122,6 +128,10 @@ public int ConTracker_MainHandler(Menu menu, MenuAction action, int client, int 
 		if (StrEqual(item, "Current"))
 		{
 			ConTracker_Active(client);
+		}
+		else if (StrEqual(item, "Mine"))
+		{
+			FakeClientCommand(client, "sm_mycontracts");
 		}
 		else if (StrEqual(item, "Limited"))
 		{

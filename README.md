@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://titan.tf"><img src="https://shieldcn.dev/badge/Website-titan.tf-B8383B.svg?logo=steam&logoColor=white" alt="Website" /></a>&nbsp;
-  <a href="https://hype-docs.titan.tf"><img src="https://shieldcn.dev/badge/Docs-hype--docs.titan.tf-3F7397.svg?logo=readthedocs&logoColor=white" alt="Docs" /></a>&nbsp;
+  <a href="https://titan.tf/docs"><img src="https://shieldcn.dev/badge/Docs-titan.tf%2Fdocs-3F7397.svg?logo=readthedocs&logoColor=white" alt="Docs" /></a>&nbsp;
   <a href="https://titan.tf/discord"><img src="https://shieldcn.dev/badge/Discord-Join-E7B53B.svg?logo=discord" alt="Discord" /></a>&nbsp;
   <a href="https://titan.tf/patches"><img src="https://shieldcn.dev/badge/Patch-notes-729E42.svg?logo=git&logoColor=white" alt="Patch notes" /></a>&nbsp;
   <a href="LICENSE"><img src="https://shieldcn.dev/badge/License-AGPL--3.0-4BDEFF.svg" alt="License: AGPL-3.0" /></a>
@@ -98,7 +98,7 @@ Read [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before you change code, then
 
 ## Useful links
 
-- [Website](https://titan.tf) · [Preview](https://hype.titan.tf) · [Docs](https://hype-docs.titan.tf)
+- [Website](https://titan.tf) · [Docs](https://titan.tf/docs)
 - [Patch notes](https://titan.tf/patches) · [Developer blog](https://titan.tf/blogs)
 - [Discord](https://titan.tf/discord)
 - [Issues and suggestions](https://github.com/TitanTF/Issue-Tracking)

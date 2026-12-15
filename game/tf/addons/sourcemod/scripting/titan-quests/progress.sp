@@ -62,7 +62,7 @@ public void Titan_OnLaw(int client, const char[] code, int amount, int client2, 
 			QL_Number(amount, added, sizeof(added));
 			QL_Number(g_Quest[index].progress, have, sizeof(have));
 			QL_Number(g_Quest[index].goal, goal, sizeof(goal));
-			Format(line, sizeof(line), "Quest: %s +%s [%s/%s]", g_Quest[index].description, added, have, goal);
+			Format(line, sizeof(line), "Contract: %s +%s [%s/%s]", g_Quest[index].description, added, have, goal);
 			if (hint[0] != '\0')
 			{
 				StrCat(hint, sizeof(hint), "\n");

@@ -16,7 +16,7 @@ The rate is **1 gem = $0.30 credits**, with no fee. A conversion cannot be undon
 
 ## Other ways to get gems
 
-- **Play** on Titan servers. See [What are gems?](https://hype-docs.titan.tf/docs/economy/gems) for drop rates and bonuses.
+- **Play** on Titan servers. See [What are gems?](https://titan.tf/docs/economy/gems) for drop rates and bonuses.
 - **Buy gems with Refined Metal** on the **Buy gems** tab: 1 Refined Metal = 900 gems. Staff add the gems after they confirm your Steam trade.
 - **Referrals**: you and a friend can both earn gems. See [Referrals](/referrals).
 - **Promo codes** on [Promotions](/promotions), when a code gives gems.
@@ -26,7 +26,7 @@ The rate is **1 gem = $0.30 credits**, with no fee. A conversion cannot be undon
 
 Besides converting gems, credits come from selling items back to the [Shop](/shop), gift cards, promo codes and the credit packs on the **Store** tab of [Gems](/gems), paid with Refined Metal.
 
-Related: [Wallet history](/gems/history), [Gems docs](https://hype-docs.titan.tf/docs/economy/gems). Need help? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Wallet history](/gems/history), [Gems docs](https://titan.tf/docs/economy/gems). Need help? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: true,
@@ -60,7 +60,7 @@ Credits are shown as dollars, for example $0.30, but they are not real money.
 - Do not trade credits, gems or items for real money. This is against the [Terms](/terms).
 - Every change to your balances is listed in [Wallet history](/gems/history).
 
-Related: [What are gems?](/help/article/7), [Gems docs](https://hype-docs.titan.tf/docs/economy/gems). Questions? Open a ticket at [/tickets/new](/tickets/new).
+Related: [What are gems?](/help/article/7), [Gems docs](https://titan.tf/docs/economy/gems). Questions? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -135,7 +135,7 @@ The gems leave your balance when you place the order, and a failed order does no
 
 You can follow every order on [Orders](/orders) and every gem change on [Wallet history](/gems/history).
 
-Related: [Order marked as delivered but no items](/help/article/10), [Gems docs](https://hype-docs.titan.tf/docs/economy/gems).
+Related: [Order marked as delivered but no items](/help/article/10), [Gems docs](https://titan.tf/docs/economy/gems).
 `,
 		featured: false,
 		legacy: true,
@@ -171,7 +171,7 @@ You can keep a pack in your inventory and use it later.
 - EXP packs cannot be sold back to the shop.
 - To give one to another player, buy it in [Gifts](/gifts) and pick the player. It arrives in their inventory, and they use it the same way.
 
-Related: [What are gems?](/help/article/7), [Gems docs](https://hype-docs.titan.tf/docs/economy/gems). Pack missing? Open a ticket at [/tickets/new](/tickets/new).
+Related: [What are gems?](/help/article/7), [Gems docs](https://titan.tf/docs/economy/gems). Pack missing? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -213,7 +213,7 @@ Referring your own second account is against the rules and gets both accounts ba
 
 If you joined through someone's link, the same page shows your own progress.
 
-Related: [Referrals docs](https://hype-docs.titan.tf/docs/economy/referrals), [What are gems?](/help/article/7). Reward missing? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Referrals docs](https://titan.tf/docs/economy/referrals), [What are gems?](/help/article/7). Reward missing? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -252,7 +252,7 @@ The **Overview** tab of [Gems](/gems) also shows your latest activity and your p
 
 If an entry looks wrong, note its date and amount and open a ticket at [/tickets/new](/tickets/new).
 
-Related: [Orders](/orders), [Gems docs](https://hype-docs.titan.tf/docs/economy/gems).
+Related: [Orders](/orders), [Gems docs](https://titan.tf/docs/economy/gems).
 `,
 		featured: false,
 		legacy: false,
@@ -295,7 +295,7 @@ You can also send gems to another player with **Send** on the **Overview** tab, 
 
 Gems are not money. They cannot be cashed out, and trading them for real money is against the [Terms](/terms).
 
-Related: [Gems docs](https://hype-docs.titan.tf/docs/economy/gems), [Wallet history](/gems/history). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Gems docs](https://titan.tf/docs/economy/gems), [Wallet history](/gems/history). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: true,
 		legacy: true,
@@ -336,7 +336,7 @@ Staff deliver the order by hand, by Steam trade offer. Accept it on Steam. You g
 
 If an order fails, staff can deliver it again or refund it. A refund returns 1,000 gems for every Refined Metal.
 
-Related: [Gems exchange order marked as failed](/help/article/9), [Order marked as delivered but no items](/help/article/10), [Gems docs](https://hype-docs.titan.tf/docs/economy/gems). Need help? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Gems exchange order marked as failed](/help/article/9), [Order marked as delivered but no items](/help/article/10), [Gems docs](https://titan.tf/docs/economy/gems). Need help? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,

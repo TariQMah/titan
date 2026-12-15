@@ -319,12 +319,13 @@ describe("dependency update coverage", () => {
 		config.updates.filter((u) => u["package-ecosystem"] === name);
 
 	test("bun, grouped actions, cargo and every Dockerfile are covered", () => {
-		// The workspaces (/) and the MCP servers' own lockfile (/tools/mcp).
+		// The workspaces (/), the release signer (/scripts/release/signer) and the
+		// MCP servers' own lockfile (/tools/mcp).
 		expect(
 			ecosystems("bun")
 				.map((u) => u.directory)
 				.sort()
-		).toEqual(["/", "/tools/mcp"]);
+		).toEqual(["/", "/scripts/release/signer", "/tools/mcp"]);
 		expect(ecosystems("github-actions")[0]?.groups).toBeDefined();
 		expect(ecosystems("cargo")[0]?.directory).toBe("/apps/desktop/src-tauri");
 		const dockerDirs = ecosystems("docker").flatMap(

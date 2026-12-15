@@ -110,7 +110,7 @@ When a new content update is released, Titan servers tell you at the end of a ro
 
 The same page also has HUDs and mods for Machine Attacks, the mysthud2 HUD, sprays, the brand kit and wallpapers. HUDs and mods go in your \`tf/custom\` folder. See [How do I find my tf folder?](/help/article/26) if you are not sure where that is.
 
-Install guides for each download are in the [Downloads docs](https://hype-docs.titan.tf/docs/help/downloads).
+Install guides for each download are in the [Downloads docs](https://titan.tf/docs/help/downloads).
 
 Related: [Why can't I hear DLC sounds?](/help/article/11)
 `,
@@ -310,7 +310,7 @@ Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 
 Exploits go through the same form. Do not use an exploit or share it with other players: doing so still gets you a penalty, even if you report it.
 
-To report a player or anything else, see [Reports](/support/report) and the [reporting docs](https://hype-docs.titan.tf/docs/help/reporting).
+To report a player or anything else, see [Reports](/support/report) and the [reporting docs](https://titan.tf/docs/help/reporting).
 
 Related: [Why is this server running an older Titan version?](/help/article/4)
 `,

@@ -148,13 +148,18 @@ export function useChatFeed(channel: string) {
 		addEvents(pollData.events);
 	}, [pollData, addFresh, addEvents]);
 
+	/** Drops a deleted line (a staff delete here, or one the stream reports). */
+	const remove = useCallback((id: string) => {
+		setItems((prev) => prev.filter((m) => m.id !== id));
+	}, []);
+
 	const refetchPoll = poll.refetch;
 	useEffect(() => {
 		if (!ready) {
 			return;
 		}
 		return listenToChannel(channel, live, {
-			onDelete: ({ id }) => setItems((prev) => prev.filter((m) => m.id !== id)),
+			onDelete: ({ id }) => remove(id),
 			onMessage: ({ emotes: newEmotes, item }) => addFresh([item], newEmotes),
 			onPresence: ({ item }) => addEvents([item]),
 			// Missed events: one read of what came after the cursor.
@@ -174,7 +179,7 @@ export function useChatFeed(channel: string) {
 			},
 			onStatus: setStatus,
 		});
-	}, [channel, live, ready, addFresh, addEvents, refetchPoll]);
+	}, [channel, live, ready, addFresh, addEvents, refetchPoll, remove]);
 
 	const loadOlder = useCallback(async () => {
 		const { before } = cursor.current;
@@ -231,6 +236,7 @@ export function useChatFeed(channel: string) {
 		/** The stream is down and polling fails too. */
 		reconnecting: status === "fallback" && poll.isError,
 		ready,
+		remove,
 		status,
 	};
 }

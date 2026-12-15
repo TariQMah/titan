@@ -42,7 +42,7 @@ const WHITESPACE = /\s+/u;
 const COMMA = /\s*,\s*/gu;
 export const MAX_EXPIRY_DAYS = 366;
 /** Directories with a bun.lock whose tree `bun audit` checks. */
-export const AUDITED_LOCKFILES = [".", "tools/mcp"];
+export const AUDITED_LOCKFILES = [".", "tools/mcp", "scripts/release/signer"];
 const BLOCKING = new Set(["high", "critical"]);
 
 /** Parses the allowlist; returns entries and every format problem found. */

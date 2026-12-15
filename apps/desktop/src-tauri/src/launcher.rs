@@ -1,5 +1,6 @@
 //! Server browser data, favorites, `steam://connect` and TF2 launch.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,13 @@ pub struct Server {
     pub address: String,
     #[serde(default)]
     pub region: String,
+    /// The region's display name from the API's `region-<code>` section
+    /// (e.g. "Southeast Asia (Singapore)"); empty when it has none.
+    #[serde(default)]
+    pub region_name: String,
+    /// Who hosts the machine, as the API reports it (e.g. "Azure").
+    #[serde(default)]
+    pub host: String,
     #[serde(default)]
     pub country_id: String,
     #[serde(default)]
@@ -56,6 +64,35 @@ pub struct Server {
 #[derive(Deserialize)]
 struct ServersResponse {
     servers: Vec<Server>,
+    #[serde(default)]
+    sections: Vec<Section>,
+}
+
+#[derive(Deserialize)]
+struct Section {
+    key: String,
+    #[serde(default)]
+    title: String,
+}
+
+impl ServersResponse {
+    /// The servers, each with its region's name from the `region-<code>` sections.
+    fn into_servers(self) -> Vec<Server> {
+        let names: HashMap<String, String> = self
+            .sections
+            .into_iter()
+            .filter_map(|s| Some((s.key.strip_prefix("region-")?.to_owned(), s.title)))
+            .collect();
+        self.servers
+            .into_iter()
+            .map(|mut server| {
+                if let Some(name) = names.get(&server.region) {
+                    server.region_name.clone_from(name);
+                }
+                server
+            })
+            .collect()
+    }
 }
 
 /// `host[:port]` where host is an IPv4/IPv6 literal or DNS name (a server's
@@ -120,7 +157,7 @@ pub async fn list_servers(state: State<'_, AppState>) -> AppResult<Vec<Server>> 
     if LAST_COUNT.swap(count, Ordering::Relaxed) != count {
         log::info!("servers: {count} from {}", state.settings.read().await.site_origin());
     }
-    Ok(response.servers)
+    Ok(response.into_servers())
 }
 
 #[tauri::command]
@@ -194,5 +231,15 @@ mod tests {
         assert_eq!(r.servers.len(), 2);
         assert_eq!(r.servers[0].state.as_ref().map(|s| s.players), Some(5));
         assert!(r.servers[1].state.is_none());
+    }
+
+    #[test]
+    fn region_names_and_host_come_from_the_payload() {
+        let json = r##"{"servers":[{"id":"e5df","serverId":"a","alias":"","address":"20.239.95.250:27015","region":"SEA","countryId":"HK","host":"Azure","state":null},{"id":"x","serverId":"b","alias":"","address":"1.2.3.4:27015","region":"ZZ","state":null}],"sections":[{"key":"lfp","serverIds":["a"],"title":"Looking for Players"},{"key":"region-SEA","serverIds":["a"],"title":"Southeast Asia (Singapore)"}]}"##;
+        let servers = serde_json::from_str::<ServersResponse>(json).expect("parse").into_servers();
+        assert_eq!(servers[0].host, "Azure");
+        assert_eq!(servers[0].region_name, "Southeast Asia (Singapore)");
+        assert_eq!(servers[1].host, "");
+        assert_eq!(servers[1].region_name, "");
     }
 }

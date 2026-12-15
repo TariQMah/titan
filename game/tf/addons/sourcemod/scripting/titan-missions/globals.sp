@@ -83,6 +83,24 @@ void Globals_Init()
 	QL_GetServerType(g_sServerType, sizeof(g_sServerType));
 }
 
+/** The server type is final after the configs (and per-map configs) ran; follow later changes too. */
+void Globals_OnConfigsExecuted()
+{
+	static bool hooked = false;
+	ConVar cv = FindConVar("sm_servertype");
+	if (cv != null && !hooked)
+	{
+		cv.AddChangeHook(Globals_OnServerTypeChanged);
+		hooked = true;
+	}
+	QL_GetServerType(g_sServerType, sizeof(g_sServerType));
+}
+
+public void Globals_OnServerTypeChanged(ConVar cv, const char[] oldValue, const char[] newValue)
+{
+	QL_GetServerType(g_sServerType, sizeof(g_sServerType));
+}
+
 void Settings_Reset(int client)
 {
 	g_bMissions[client] = true;

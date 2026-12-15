@@ -105,7 +105,7 @@ The **Trading** card holds the links other players and the site use to trade wit
 
 Moderators can always see private profiles and inventories so they can handle reports and support tickets.
 
-Related: [Privacy Policy](/privacy) · [Sessions](/settings/sessions) · [Inventory docs](https://hype-docs.titan.tf/docs/economy/inventory)
+Related: [Privacy Policy](/privacy) · [Sessions](/settings/sessions) · [Inventory docs](https://titan.tf/docs/economy/inventory)
 `,
 		featured: false,
 		legacy: false,
@@ -245,7 +245,7 @@ Other questions about these pages go to support@titan.tf, or you can [open a tic
 
 Both pages show a "Last updated" date at the top, which changes whenever we update them.
 
-Related: [Terms docs](https://hype-docs.titan.tf/docs/legal/terms) · [Privacy docs](https://hype-docs.titan.tf/docs/legal/privacy)
+Related: [Terms docs](https://titan.tf/docs/legal/terms) · [Privacy docs](https://titan.tf/docs/legal/privacy)
 `,
 		featured: false,
 		legacy: false,

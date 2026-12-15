@@ -167,7 +167,7 @@ const TOP = 10;
 export function createCommands(deps: CommandDeps): InteractionHandler {
 	const { backend, color, siteName } = deps;
 	const site = (path: string) => `${deps.siteUrl}${path}`;
-	/** The website as the cards show it, e.g. hype.titan.tf. */
+	/** The website as the cards show it, e.g. titan.tf. */
 	const siteHost = new URL(deps.siteUrl).host;
 	const settingsUrl = site("/settings/connections");
 

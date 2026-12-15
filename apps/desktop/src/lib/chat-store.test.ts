@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-	failedMessages,
-	failedSnapshot,
-	readMarks,
-	readSnapshot,
-} from "./chat-store";
+import { failedMessages, failedSnapshot } from "./chat-store";
 
 describe("chat store", () => {
 	test("failed messages are kept per channel until sent or signed out", () => {
@@ -20,25 +15,5 @@ describe("chat store", () => {
 		expect(snapshot().us1?.map((m) => m.key)).toEqual(["k2"]);
 		failedMessages.clear();
 		expect(snapshot()).toEqual({});
-	});
-
-	test("read marks seed once and never move back", () => {
-		readMarks.mark("global", "2026-12-12T10:05:00Z");
-		readMarks.seed([
-			{ id: "global", last: { at: "2026-12-12T10:01:00Z" } },
-			{ id: "us1", last: { at: "2026-12-12T10:02:00Z" } },
-			{ id: "eu1", last: null },
-		]);
-		expect(readSnapshot()).toEqual({
-			global: "2026-12-12T10:05:00Z",
-			us1: "2026-12-12T10:02:00Z",
-		});
-		// Seeding happens on the first run only.
-		readMarks.seed([{ id: "eu1", last: { at: "2026-12-12T10:03:00Z" } }]);
-		expect(readSnapshot()?.eu1).toBeUndefined();
-		readMarks.mark("us1", "2026-12-12T10:00:00Z");
-		expect(readSnapshot()?.us1).toBe("2026-12-12T10:02:00Z");
-		readMarks.mark("us1", "2026-12-12T10:09:00Z");
-		expect(readSnapshot()?.us1).toBe("2026-12-12T10:09:00Z");
 	});
 });

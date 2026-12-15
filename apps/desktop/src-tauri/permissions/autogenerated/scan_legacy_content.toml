@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-scan-legacy-content"
+description = "Enables the scan_legacy_content command without any pre-configured scope."
+commands.allow = ["scan_legacy_content"]
+
+[[permission]]
+identifier = "deny-scan-legacy-content"
+description = "Denies the scan_legacy_content command without any pre-configured scope."
+commands.deny = ["scan_legacy_content"]

@@ -53,7 +53,7 @@ void Use_Reveal(int client, JSONObject result)
 	}
 	else if (StrEqual(kind, "questAlter"))
 	{
-		Titan_PrintToChat(client, "Your quest replace timer has been reset.");
+		Titan_PrintToChat(client, "Your contract replace timer has been reset.");
 		FakeClientCommandEx(client, "sm_quests");
 	}
 	else if (StrEqual(kind, "cheatCode"))

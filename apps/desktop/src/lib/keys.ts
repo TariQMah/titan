@@ -9,6 +9,7 @@ export const keys = {
 	custom: ["custom"],
 	game: ["game"],
 	info: ["info"],
+	legacy: ["legacy"],
 	notifications: ["notifications"],
 	servers: ["servers"],
 	sessions: ["sessions"],

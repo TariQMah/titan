@@ -7,24 +7,41 @@
 //  3. chat triggers typed with smart quotes ('like this') are re-sent with
 //     straight double quotes so their arguments parse (legacy quote.sp);
 //  4. command triggers ("!cmd", "/cmd") are left to SourceMod;
-//  5. the anti-spam drops repeated lines (warning at 3, 20 s gag at 5 strikes);
+//  5. the anti-spam drops a line repeated quickly (each copy within
+//     titan_chat_spam_window s of the last): from the titan_chat_spam_warn-th
+//     repeat with a warning, a 20 s gag at titan_chat_spam_gag. Words that run a
+//     command without "!" (titan_chat_spam_exempt: rtd, rtv, nominate...) never count;
 //  6. the line is logged as `chat.message` and broadcast with the rank
 //     prefix, dyes, mentions, spoilers and easter eggs. Players with the
 //     `hideChat` setting do not receive other players' lines.
 
 static char g_sLastMessage[MAXPLAYERS + 1][CHAT_MAX_MESSAGE];
 static int g_iStrikes[MAXPLAYERS + 1];
+static float g_fLastMessageTime[MAXPLAYERS + 1];
+static ConVar g_cvSpamWarn;
+static ConVar g_cvSpamGag;
+static ConVar g_cvSpamWindow;
+static ConVar g_cvSpamExempt;
 
 void Say_Init()
 {
 	AddCommandListener(Listener_Say, "say");
 	AddCommandListener(Listener_Say, "say_team");
+	g_cvSpamWarn = CreateConVar("titan_chat_spam_warn", "4",
+		"Quick repeats of the same chat line after which further repeats are not sent (with a warning)", _, true, 1.0);
+	g_cvSpamGag = CreateConVar("titan_chat_spam_gag", "6",
+		"Quick repeats of the same chat line that gag the player for 20 s", _, true, 1.0);
+	g_cvSpamWindow = CreateConVar("titan_chat_spam_window", "10",
+		"Seconds: a copy sent later than this after the previous one starts the count again (0 = no limit)", _, true, 0.0);
+	g_cvSpamExempt = CreateConVar("titan_chat_spam_exempt", "rtd,roll,rtv,rockthevote,nominate,timeleft,nextmap,currentmap,thetime,ff,motd",
+		"Comma-separated words that run a command when typed without ! (RTD, map vote, info): a line starting with one never counts as spam");
 }
 
 void Say_OnDisconnect(int client)
 {
 	g_sLastMessage[client][0] = '\0';
 	g_iStrikes[client] = 0;
+	g_fLastMessageTime[client] = 0.0;
 }
 
 /** 'quoted words' → "quoted words" for chat triggers (legacy Client_Say). */
@@ -59,17 +76,61 @@ static bool Say_FixQuotes(const char[] original, char[] fixed, int maxlen)
 	return !StrEqual(fixed, original);
 }
 
-/** Identical consecutive lines: warn from the 3rd, gag for 20 s at the 5th (legacy LogChat). */
+/** The line starts with a word of titan_chat_spam_exempt (RTD's "rtd", "rtv", "nominate <map>"...). */
+static bool Say_IsExemptTrigger(const char[] message)
+{
+	char word[32];
+	int len = 0;
+	while (message[len] != '\0' && !IsCharSpace(message[len]) && len < sizeof(word) - 1)
+	{
+		word[len] = message[len];
+		len++;
+	}
+	word[len] = '\0';
+	if (len == 0)
+	{
+		return false;
+	}
+	char list[256], parts[24][32];
+	g_cvSpamExempt.GetString(list, sizeof(list));
+	int count = ExplodeString(list, ",", parts, sizeof(parts), sizeof(parts[]));
+	for (int i = 0; i < count; i++)
+	{
+		TrimString(parts[i]);
+		if (parts[i][0] != '\0' && StrEqual(word, parts[i], false))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * The same line sent again quickly (each copy within titan_chat_spam_window s of the last):
+ * dropped with a warning from the titan_chat_spam_warn-th repeat, a 20 s gag at
+ * titan_chat_spam_gag (legacy LogChat had 3 and 5 with no time limit, so typing
+ * "rtd" or "gg" now and then added up to a warning).
+ */
 static bool Say_IsSpam(int client, const char[] message)
 {
-	if (!StrEqual(message, g_sLastMessage[client], false))
+	if (Say_IsExemptTrigger(message))
+	{
+		return false;
+	}
+	float now = GetEngineTime();
+	float window = g_cvSpamWindow.FloatValue;
+	bool repeat = StrEqual(message, g_sLastMessage[client], false)
+		&& (window <= 0.0 || now - g_fLastMessageTime[client] <= window);
+	g_fLastMessageTime[client] = now;
+	if (!repeat)
 	{
 		strcopy(g_sLastMessage[client], sizeof(g_sLastMessage[]), message);
 		g_iStrikes[client] = 0;
 		return false;
 	}
 	g_iStrikes[client]++;
-	if (g_iStrikes[client] >= ANTISPAM_MAX_STRIKES)
+	int gag = g_cvSpamGag.IntValue;
+	if (g_iStrikes[client] >= gag)
 	{
 		PrintToChat(client, "\x01\x07FF4040Too many messages! Please wait a few seconds..");
 		ServerCommand("sm_gag #%d 20", GetClientUserId(client));
@@ -77,10 +138,10 @@ static bool Say_IsSpam(int client, const char[] message)
 		g_sLastMessage[client][0] = '\0';
 		return true;
 	}
-	if (g_iStrikes[client] >= ANTISPAM_WARN_STRIKES)
+	if (g_iStrikes[client] >= g_cvSpamWarn.IntValue)
 	{
 		PrintToChat(client, "\x01\x07FF4040WARNING: Your message was not sent because it is identical to the previous %d messages you sent. Strikes Remaining: %d",
-			g_iStrikes[client], ANTISPAM_MAX_STRIKES - g_iStrikes[client]);
+			g_iStrikes[client], gag - g_iStrikes[client]);
 		return true;
 	}
 	return false;

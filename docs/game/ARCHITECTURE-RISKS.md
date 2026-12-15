@@ -50,8 +50,10 @@ Section 17 of [ARCHITECTURE.md](ARCHITECTURE.md); the section numbers (§) point
 - **Budgets need tuning.** The default budgets (§9.2) are deliberately conservative; the
   first weeks after cutover need a review of `GameServerBudget` against real traffic so that
   legitimate busy evenings do not suspend official servers.
-- **Fail-closed bans while degraded** (§7.5): a player with no cached `bans` section
-  cannot join during an API outage; each refused join is logged for review.
+- **Bans while degraded** (§7.5): a banned player with no cached `bans` section can join
+  during an API outage until the background retry gets the answer (then kicked); each
+  skipped check is logged (`banCheckSkipped`) for review. Fail closed (10 to 13 Dec 2026)
+  kicked every player whenever the answer was missing, including on a dev-trust server.
 - **Cutover.** Run `titan-api` and the new plugins on one staging server against the API
   while the legacy `core.smx` runs elsewhere. Then switch servers one by one (each server
   needs its own token, a fresh `titan_local.sq3` and the right trust tier). Legacy

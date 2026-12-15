@@ -34,7 +34,7 @@ Your birthday runs from midnight to midnight in the timezone you chose under **P
 
 If you were born on 29 February, you celebrate on 28 February in years without a 29th.
 
-Related: [Birthdays docs](https://hype-docs.titan.tf/docs/community/birthdays)
+Related: [Birthdays docs](https://titan.tf/docs/community/birthdays)
 `,
 		featured: false,
 		legacy: false,
@@ -72,7 +72,7 @@ The page shows 100 couples at a time. Use the search box to find a couple by pla
 
 You only appear after you are married in game. If the list is empty, the page says "Propose to someone in-game to appear here."
 
-Related: [Couples docs](https://hype-docs.titan.tf/docs/community/couples) · [Leaderboards](/leaderboards)
+Related: [Couples docs](https://titan.tf/docs/community/couples) · [Leaderboards](/leaderboards)
 `,
 		featured: false,
 		legacy: false,
@@ -207,7 +207,7 @@ Use the **Favourite** button on any emote to pin it to **My favourites**. Your f
 
 Emotes follow the [rules](/rules). Banned players cannot create emotes, and moderators remove emotes that break the rules.
 
-Related: [How does the website chat work?](/help) · [Emotes docs](https://hype-docs.titan.tf/docs/community/emotes)
+Related: [How does the website chat work?](/help) · [Emotes docs](https://titan.tf/docs/community/emotes)
 `,
 		featured: false,
 		legacy: false,
@@ -310,7 +310,7 @@ Pick a song file (MP3, WAV, OGG or M4A, up to 30 MB). Nothing is uploaded until 
 
 Your submitted item becomes a normal Workshop submission. Sprays, trails and weapons go through [New submission](/workshop/new) instead.
 
-Related: [Item Designer docs](https://hype-docs.titan.tf/docs/community/item-designer)
+Related: [Item Designer docs](https://titan.tf/docs/community/item-designer)
 `,
 		featured: false,
 		legacy: false,
@@ -360,7 +360,7 @@ Your party is also announced on the [activity feed](/activity). It stays on the 
 
 Be friendly to the players who add you, and follow the [rules](/rules).
 
-Related: [LFG docs](https://hype-docs.titan.tf/docs/community/lfg)
+Related: [LFG docs](https://titan.tf/docs/community/lfg)
 `,
 		featured: false,
 		legacy: false,
@@ -402,7 +402,7 @@ Under [Settings, Privacy](/settings/privacy) you can turn on:
 - **Private profile**: only you and moderators can see your profile. Your follower and following lists are hidden too, though the counts still show.
 - **Private inventory**: only you and moderators can see your inventory, and you cannot receive trade offers.
 
-Related: [Activity feed](/activity) · [Activity feed docs](https://hype-docs.titan.tf/docs/community/activity-feed)
+Related: [Activity feed](/activity) · [Activity feed docs](https://titan.tf/docs/community/activity-feed)
 `,
 		featured: false,
 		legacy: false,

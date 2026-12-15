@@ -68,8 +68,49 @@ void Globals_OnMapStart()
 {
 	PrecacheSound(SND_CHALLENGE_TICK);
 	PrecacheSound(SND_CHALLENGE_COMPLETE);
-	Objective_ServerType(g_sGamemode, sizeof(g_sGamemode));
 	g_fRoundStart = GetGameTime();
+}
+
+/**
+ * The server type is final only after the configs ran (titan-server.cfg, then
+ * the per-map configs of titan-mapconfigs); OnMapStart still sees the previous
+ * map's value. Read it here, follow later changes and re-check every
+ * objective against the new gamemode.
+ */
+void Globals_OnConfigsExecuted()
+{
+	static bool hooked = false;
+	ConVar cv = FindConVar("sm_servertype");
+	if (cv != null && !hooked)
+	{
+		cv.AddChangeHook(Globals_OnServerTypeChanged);
+		hooked = true;
+	}
+	Globals_RefreshGamemode();
+}
+
+public void Globals_OnServerTypeChanged(ConVar cv, const char[] oldValue, const char[] newValue)
+{
+	Globals_RefreshGamemode();
+}
+
+void Globals_RefreshGamemode()
+{
+	char before[sizeof(g_sGamemode)];
+	strcopy(before, sizeof(before), g_sGamemode);
+	Objective_ServerType(g_sGamemode, sizeof(g_sGamemode));
+	if (StrEqual(before, g_sGamemode) || !g_bApi)
+	{
+		return;
+	}
+	for (int client = 1; client <= MaxClients; client++)
+	{
+		if (Challenges_IsHuman(client) && TitanAPI_IsPlayerLoaded(client))
+		{
+			Cache_Load(client);
+		}
+	}
+	Community_Load();
 }
 
 void Globals_ResetClient(int client)

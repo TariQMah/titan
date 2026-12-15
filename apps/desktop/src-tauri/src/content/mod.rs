@@ -24,8 +24,8 @@ use tokio_util::sync::CancellationToken;
 
 use self::download::Counters;
 use self::manifest::{
-    is_valid_key, join_safe, pack_dir_name, LocalFile, LocalPack, Manifest, PackStatus, PackSummary, PACK_PREFIX,
-    STATE_FILE,
+    is_valid_key, join_safe, pack_dir_name, InstallMode, LocalFile, LocalPack, Manifest, PackStatus, PackSummary,
+    PACK_PREFIX, STATE_FILE,
 };
 use crate::api;
 use crate::error::{AppError, AppResult};
@@ -357,16 +357,6 @@ fn local_info(local: &LocalPack) -> LocalInfo {
 
 /* ----------------------------- install/update ----------------------------- */
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum InstallMode {
-    /// Install or delta-update using the recorded state.
-    #[default]
-    Install,
-    /// Re-hash files on disk and fix anything missing or corrupted.
-    Repair,
-}
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallReport {
@@ -514,6 +504,7 @@ async fn run_install(
     emit(app, ProgressEvent::new(key, Phase::Planning));
     let recorded = read_local(&target).await;
     let local_files = match (&recorded, mode) {
+        (_, InstallMode::Fresh) => Vec::new(),
         (Some(local), InstallMode::Install) if local.key == key => local.files.clone(),
         _ => {
             let (app, key_owned) = (app.clone(), key.to_owned());

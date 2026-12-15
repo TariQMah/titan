@@ -3,33 +3,84 @@ import type {
 	ChatMessage,
 	ChatPresence,
 } from "@hype/contracts/chat";
-import {
-	Avatar,
-	AvatarFallback,
-	AvatarImage,
-} from "@hype/ui/components/avatar";
+import { Button } from "@hype/ui/components/button";
 import { cn } from "cn";
-import type { CSSProperties } from "react";
+import { Trash2Icon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import type { BubblePosition, MessageGroup } from "../lib/chat";
 import { bubblePosition, messageParts, originText } from "../lib/chat";
 import type { FailedMessage } from "../lib/chat-store";
-import { shownImage } from "../lib/images";
+import {
+	AuthorAvatar,
+	AuthorName,
+	openProfile,
+	RoleBadge,
+} from "./chat-author";
+import { LevelChip } from "./level-chip";
 
 // The thread's pieces, shaped like the website's chat
-// (apps/web/src/components/chat/message-bubbles.tsx). The web components
-// need Next and the site's flair, so the launcher has its own copies of their
-// classes. Others' bubbles sit on --card, the player's own on --brand
-// (Designer 2's launcher spec, section 4); times show on hover.
+// (apps/web/src/components/chat/message-bubbles.tsx): others' bubbles on
+// --tint-strong, the player's own on --brand, the relative time of the last
+// message under each group (the full date on hover), staff delete on hover.
 
-const BADGES: Record<string, string> = {
-	admin: "Admin",
-	mod: "Mod",
-	plus: "Titan+",
-	root: "Chief Admin",
+const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+	["year", 31_536_000],
+	["month", 2_592_000],
+	["week", 604_800],
+	["day", 86_400],
+	["hour", 3600],
+	["minute", 60],
+	["second", 1],
+];
+const DATE_TIME = new Intl.DateTimeFormat("en-US", {
+	day: "numeric",
+	hour: "numeric",
+	minute: "2-digit",
+	month: "short",
+	year: "numeric",
+});
+
+/** "3 minutes ago", as the website's RelativeTime prints it. */
+function timeAgo(iso: string): string {
+	const at = Date.parse(iso);
+	if (Number.isNaN(at)) {
+		return "";
+	}
+	const seconds = (at - Date.now()) / 1000;
+	for (const [unit, size] of UNITS) {
+		if (Math.abs(seconds) >= size || unit === "second") {
+			return rtf.format(Math.round(seconds / size), unit);
+		}
+	}
+	return "";
+}
+
+const fullDate = (iso: string) => {
+	const at = Date.parse(iso);
+	return Number.isNaN(at) ? "" : DATE_TIME.format(at);
 };
-const timeOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/** A relative time, refreshed every 30 s; the full date on hover. */
+function RelativeTime({ date }: { date: string }) {
+	const [label, setLabel] = useState(() => timeAgo(date));
+	useEffect(() => {
+		const update = () => setLabel(timeAgo(date));
+		update();
+		const timer = setInterval(update, 30_000);
+		return () => clearInterval(timer);
+	}, [date]);
+	return (
+		<time
+			className="text-muted-foreground text-xs"
+			dateTime={date}
+			title={fullDate(date)}
+		>
+			{label}
+		</time>
+	);
+}
 
 /**
  * Rounded 20 px; inside a group the corners on the avatar's side (left for
@@ -49,26 +100,6 @@ const CORNERS: Record<"own" | "other", Record<BubblePosition, string>> = {
 		single: "",
 	},
 };
-
-export function AuthorAvatar({
-	author,
-	className,
-}: {
-	author: Pick<ChatAuthor, "avatar" | "name">;
-	className?: string;
-}) {
-	const avatar = shownImage(author.avatar);
-	return (
-		<Avatar className={className}>
-			{avatar ? (
-				<AvatarImage alt="" referrerPolicy="no-referrer" src={avatar} />
-			) : null}
-			<AvatarFallback className="text-[11px]">
-				{author.name.slice(0, 2).toUpperCase()}
-			</AvatarFallback>
-		</Avatar>
-	);
-}
 
 function MessageText({
 	emotes,
@@ -108,34 +139,11 @@ function NameRow({
 	showServer: boolean;
 }) {
 	const origin = originText(first, showServer);
-	const badge = author.badge ? BADGES[author.badge] : null;
 	return (
 		<div className="mb-0.5 flex flex-wrap items-center gap-1.5 px-1 text-xs">
-			<span
-				className="ln-name font-semibold"
-				style={
-					author.nameColor
-						? ({ "--name": `#${author.nameColor}` } as CSSProperties)
-						: undefined
-				}
-			>
-				{author.name}
-			</span>
-			<span className="text-muted-foreground font-semibold tabular-nums">
-				Lv {author.level}
-			</span>
-			{badge ? (
-				<span
-					className={cn(
-						"inline-flex h-4 items-center rounded-sm px-1 text-[10px] font-medium tracking-wide uppercase",
-						author.badge === "plus"
-							? "bg-tint-strong text-muted-foreground"
-							: "bg-foreground text-background"
-					)}
-				>
-					{badge}
-				</span>
-			) : null}
+			<AuthorName author={author} className="font-semibold" />
+			<LevelChip level={author.level} />
+			<RoleBadge badge={author.badge} />
 			{origin ? (
 				<span className="bg-tint text-muted-foreground rounded-full px-2 py-0.5">
 					{origin}
@@ -145,96 +153,96 @@ function NameRow({
 	);
 }
 
-/** One bubble; its time shows beside it on hover. */
-function Bubble({
-	emotes,
-	item,
-	own,
-	position,
-	who,
-}: {
-	emotes: Record<string, string>;
-	item: Pick<ChatMessage, "createdAt" | "message">;
-	own: boolean;
-	position: BubblePosition;
-	who: string;
-}) {
-	return (
-		<div
-			className={cn(
-				"group/msg flex max-w-full items-center gap-2",
-				own && "flex-row-reverse"
-			)}
-		>
-			<p
-				className={cn(
-					"selectable min-w-0 rounded-[20px] px-3.5 py-2 text-[15px] leading-snug break-words whitespace-pre-wrap",
-					CORNERS[own ? "own" : "other"][position],
-					own ? "bg-brand text-brand-foreground" : "bg-card"
-				)}
-				title={new Date(item.createdAt).toLocaleString()}
-			>
-				<span className="sr-only">{who}: </span>
-				<MessageText emotes={emotes} text={item.message} />
-			</p>
-			<time
-				aria-hidden="true"
-				className="text-muted-foreground shrink-0 text-[11px] tabular-nums opacity-0 transition-opacity group-hover/msg:opacity-100"
-				dateTime={item.createdAt}
-			>
-				{timeOf(item.createdAt)}
-			</time>
-		</div>
-	);
-}
-
 /**
  * One author's run of messages as the website's bubbles: the player's own on
  * the right in the brand fill, others on the left in a quiet fill with their
  * avatar beside the last bubble and their name, level and role above the
- * first.
+ * first. The time of the last message sits under the group. Staff see a
+ * delete button beside each bubble on hover.
  */
 export function MessageBubbles({
+	canModerate,
 	emotes,
 	group,
+	onDelete,
 	showServer,
 }: {
+	canModerate: boolean;
 	emotes: Record<string, string>;
 	group: MessageGroup;
+	onDelete: (id: string) => void;
 	showServer: boolean;
 }) {
 	const { author, items, own } = group;
 	const [first] = items;
-	if (!first) {
+	const last = items.at(-1);
+	if (!(first && last)) {
 		return null;
 	}
 	return (
-		<li className="flex w-full items-end gap-2">
-			{own ? null : (
-				<span aria-hidden="true" className="shrink-0">
-					<AuthorAvatar author={author} className="size-8" />
-				</span>
-			)}
-			<div
-				className={cn(
-					"flex max-w-[75%] min-w-0 flex-col gap-0.5",
-					own ? "ml-auto items-end" : "items-start"
+		<li className={cn("flex flex-col", own ? "items-end" : "items-start")}>
+			<div className="flex w-full items-end gap-2">
+				{own ? null : (
+					// Decorative (the name opens the profile too): out of the Tab
+					// order and the log's spoken text, a click still opens it.
+					<button
+						aria-hidden="true"
+						className="shrink-0 rounded-full"
+						onClick={() => openProfile(author.steamId)}
+						tabIndex={-1}
+						type="button"
+					>
+						<AuthorAvatar author={author} />
+					</button>
 				)}
-			>
-				{own || group.sameAuthorAbove ? null : (
-					<NameRow author={author} first={first} showServer={showServer} />
-				)}
-				{items.map((item, i) => (
-					<Bubble
-						emotes={emotes}
-						item={item}
-						key={item.id}
-						own={own}
-						position={bubblePosition(i, items.length)}
-						who={own ? "You" : author.name}
-					/>
-				))}
+				<div
+					className={cn(
+						"flex max-w-[75%] min-w-0 flex-col gap-0.5",
+						own ? "ml-auto items-end" : "items-start"
+					)}
+				>
+					{own || group.sameAuthorAbove ? null : (
+						<NameRow author={author} first={first} showServer={showServer} />
+					)}
+					{items.map((item, i) => (
+						<div
+							className={cn(
+								"group/msg flex max-w-full items-center gap-1",
+								own && "flex-row-reverse"
+							)}
+							key={item.id}
+						>
+							<p
+								className={cn(
+									"selectable min-w-0 rounded-[20px] px-3.5 py-2 text-[15px] leading-snug break-words whitespace-pre-wrap",
+									CORNERS[own ? "own" : "other"][
+										bubblePosition(i, items.length)
+									],
+									own ? "bg-brand text-brand-foreground" : "bg-tint-strong"
+								)}
+								title={fullDate(item.createdAt)}
+							>
+								<span className="sr-only">{own ? "You" : author.name}: </span>
+								<MessageText emotes={emotes} text={item.message} />
+							</p>
+							{canModerate ? (
+								<Button
+									aria-label="Delete message"
+									className="text-muted-foreground shrink-0 rounded-full opacity-0 group-hover/msg:opacity-100 focus-visible:opacity-100"
+									onClick={() => onDelete(item.id)}
+									size="icon-xs"
+									variant="ghost"
+								>
+									<Trash2Icon />
+								</Button>
+							) : null}
+						</div>
+					))}
+				</div>
 			</div>
+			<span aria-hidden="true" className={cn("mt-1 px-1", own ? "" : "pl-10")}>
+				<RelativeTime date={last.createdAt} />
+			</span>
 		</li>
 	);
 }

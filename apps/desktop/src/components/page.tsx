@@ -1,3 +1,8 @@
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "@hype/ui/components/tooltip";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
@@ -46,18 +51,36 @@ export function PageBody({
 /** A big figure over a small capital label, as on the website's front page. */
 export function Stat({
 	className,
+	exact,
 	label,
 	value,
 }: {
 	className?: string;
+	/** The exact amount, shown on hover when `value` is shortened ("976.6M"). */
+	exact?: string;
 	label: string;
 	value: ReactNode;
 }) {
+	const figure =
+		"ln-figure truncate whitespace-nowrap font-display font-extrabold text-[1.625rem] max-lg:text-[1.375rem]";
 	return (
-		<div className={cn("bg-card rounded-2xl px-5 py-4 max-lg:px-4", className)}>
-			<div className="ln-figure font-display text-[1.625rem] font-extrabold whitespace-nowrap max-lg:text-[1.375rem]">
-				{value}
-			</div>
+		<div
+			className={cn(
+				"bg-card min-w-0 rounded-2xl px-5 py-4 max-lg:px-4",
+				className
+			)}
+		>
+			{exact && exact !== value ? (
+				<Tooltip>
+					<TooltipTrigger render={<div className={figure} />}>
+						<span aria-hidden="true">{value}</span>
+						<span className="sr-only">{exact}</span>
+					</TooltipTrigger>
+					<TooltipContent>{exact}</TooltipContent>
+				</Tooltip>
+			) : (
+				<div className={figure}>{value}</div>
+			)}
 			<div className="text-muted-foreground mt-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase">
 				{label}
 			</div>

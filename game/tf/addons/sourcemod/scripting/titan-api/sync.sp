@@ -1,10 +1,8 @@
-// titan-api: the sync worker (§4.3), circuit breaker (§4.4) and bootstrap
-// (§7.3). Rev changes (§7.2) are in revs.sp.
+// titan-api: sync worker (§4.3), circuit breaker (§4.4), bootstrap (§7.3); revs (§7.2): revs.sp.
 //
-// ONE lane with one batch request in flight. Ordering is guaranteed per player
-// by the chain (prev_seq). Rows are only deleted after the server answered
-// for them, so a crash, a timeout or a lost response loses nothing: the
-// server deduplicates by '<installId>:<seq>'.
+// ONE lane, one batch in flight. Ordering is guaranteed per player by the chain
+// (prev_seq). Rows are deleted only after the server answered for them, so a crash,
+// a timeout or a lost response loses nothing (the server dedupes '<installId>:<seq>').
 
 static char s_RowPayload[PAYLOAD_BUF];
 
@@ -241,10 +239,9 @@ static void Sync_ProbeFailed(const char[] reason, int retryAfter = 0)
 
 /* --------------------------------- batches --------------------------------- */
 
-// A chain is ready when its backoff passed. A NEVER-SENT immediate row lets
-// its chain skip the backoff once (after the send it counts as a normal row),
-// so Retry-After and backoff hold for every chain that keeps retrying. Both
-// lookups are index-only (outbox_chain_ready), never a per-row scan.
+// A chain is ready when its backoff passed. A NEVER-SENT immediate row skips the
+// backoff once (after the send it is a normal row), so Retry-After and backoff hold
+// for every chain that keeps retrying. Both lookups are index-only (outbox_chain_ready).
 static const char READY_WHERE[] = "(c.next_try_at IS NULL OR c.next_try_at <= ? OR EXISTS (SELECT 1 FROM outbox i WHERE i.chain = o.chain AND i.immediate = 1 AND i.attempts = 0))";
 
 /** Flush when: a fresh immediate row is ready, ≥ 25 rows are ready, the oldest is ≥ 5 s old, or forced. */
@@ -807,11 +804,14 @@ static void Sync_HandleBatch(JSONObject data)
 		Sync_ApplyTuning(config);
 		delete config;
 	}
-	// Only a batch cut by the size limits leaves rows known to be waiting; the
-	// rest follow the ready-rows / oldest-age debounce (Sync_TryFlush).
+	// A batch cut by the size limits leaves rows waiting (next tick); else debounce.
 	if (g_bLastBatchFull)
 	{
 		g_bFlushRequested = true;
+	}
+	if (g_bUrgent)
+	{
+		RequestFrame(Frame_Flush); // an immediate row queued while this batch flew: no 1 s tick wait
 	}
 }
 

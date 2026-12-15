@@ -132,6 +132,11 @@ public void OnMapStart()
 	Quick_OnMapStart();
 }
 
+public void OnConfigsExecuted()
+{
+	Globals_OnConfigsExecuted();
+}
+
 public void OnMapEnd()
 {
 	Quick_OnMapEnd();

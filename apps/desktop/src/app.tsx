@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { LegacyDlc } from "./components/legacy-dlc";
 import { TitanMark } from "./components/logo";
 import { Dot } from "./components/page";
 import { SidebarAccount } from "./components/sidebar-account";
@@ -281,6 +282,7 @@ export function App() {
 						<div className="h-8 shrink-0" data-tauri-drag-region />
 					) : null}
 					<main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+						<LegacyDlc />
 						{page === "content" && <ContentPage />}
 						{page === "custom" && <CustomPage />}
 						{page === "servers" && <ServersPage />}

@@ -57,9 +57,11 @@ handoff Actions_Emit 3                 # titan-items/actions.sp
 handoff Counters_EmitRecovered 3       # titan-api/counters.sp, by-ref: deletes and nulls the list
 handoff Players_SerializeSessionPayload 1  # titan-api/sessions.sp: serializes, then deletes the payload
 handoff Players_KeepSections 2         # titan-api/snapshot_cache.sp: stores `sections` or deletes it
+handoff Http_Defer *                   # titan-api/http.sp: Frame_HttpDeliver deletes the forward and the body
 
 # Plugin functions that return a new handle the caller owns.
 creator Http_Parse                     # titan-api/http.sp
+creator Http_Cached                    # titan-api/http.sp (parsed cached body)
 creator Store_Prepare                  # titan-api/store.sp (DBStatement)
 creator WalkJSON                       # titan-api/natives.sp
 creator GiveToCaller                   # titan-api/natives.sp (clone owned by the calling plugin)

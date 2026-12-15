@@ -84,7 +84,7 @@ export async function handleFailure(
 		return terminal("expired", error.code, error.message);
 	}
 	if (error instanceof BudgetExceeded) {
-		await (suspendsOnBreach(error.field)
+		await (suspendsOnBreach(error.field) && error.drain
 			? suspendServer(
 					b.server._id,
 					`budget ${error.field} exceeded`,

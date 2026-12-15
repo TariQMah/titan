@@ -19,6 +19,7 @@ import { idempotent } from "../../../lib/idempotency";
 import { describe } from "../../../lib/route-meta";
 import { staffActorOf } from "../../../lib/staff-audit";
 import { logStaffAction } from "../../../services/admin/logs";
+import { assertDevTrustAllowed } from "../../../services/servers/dev-trust";
 import {
 	getServersConfig,
 	isDiscordWebhookUrl,
@@ -79,7 +80,7 @@ export const registryRoutes = new Hono<AppEnv>()
 			const token = await rotateServerToken(doc._id);
 			await logStaffAction(
 				staffActorOf(c),
-				`registered game server ${serverLabel(doc)} (${doc.address}, ${String(doc._id)}) and issued its plugin token`
+				`registered game server ${serverLabel(doc)} (${doc.address}, ${String(doc._id)}, trust ${doc.trust}) and issued its plugin token`
 			);
 			// The token was issued after `doc` was read.
 			return c.json(
@@ -109,6 +110,15 @@ export const registryRoutes = new Hono<AppEnv>()
 					"SERVER_ADDRESS_TAKEN",
 					"A server with this address already exists"
 				);
+			}
+			if (body.address !== undefined || body.locked !== undefined) {
+				// A dev server may not move to a public address or lose its lock.
+				const current = await GameServerModel.findById(id)
+					.select("address locked trust")
+					.lean();
+				if (current) {
+					assertDevTrustAllowed({ ...current, ...body });
+				}
 			}
 			const doc = await GameServerModel.findByIdAndUpdate(
 				id,

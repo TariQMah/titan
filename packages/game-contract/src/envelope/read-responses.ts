@@ -14,12 +14,18 @@ import { EventClassSchema, TrustSchema } from "./server-trust";
 /* -------------------------------- snapshot --------------------------------- */
 
 export const SECTION_ERROR = "UNAVAILABLE";
+/**
+ * Private section stub on a `dev`-trust server for a player outside its dev
+ * list: the server will never serve them (session.start is refused), so the
+ * plugin refuses the join instead of treating it as a missing answer.
+ */
+export const DEV_RESTRICTED_ERROR = "DEV_SERVER_RESTRICTED";
 
 export const SnapshotResponseSchema = z.object({
 	/** Same sections flattened into dot paths (string values, see `FlatValues`). */
 	flat: z.record(z.string(), FlatValues),
 	revs: SectionRevs,
-	/** Section bodies; a failed section is `{ error: "UNAVAILABLE" }`. */
+	/** Section bodies; a failed section is `{ error: "UNAVAILABLE" }` (`NOT_PRESENT`, `DEV_SERVER_RESTRICTED` for private ones). */
 	sections: z.record(z.string(), z.unknown()),
 	serverTime: UnixSeconds,
 	steamId: SteamId64,

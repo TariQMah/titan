@@ -2,7 +2,11 @@
 // event handlers and the `profile` + `settings` snapshot sections. The `api`
 // and `time` bootstrap blocks are built by ./bootstrap.ts itself.
 import { GamePlayerStateModel, UserModel } from "@hype/db";
-import { debugEcho, ProfileSectionSchema } from "@hype/game-contract";
+import {
+	debugEcho,
+	ProfileSectionSchema,
+	UNIX_SECONDS_MAX,
+} from "@hype/game-contract";
 import { isPlusActive } from "../../core/badges";
 import { isBirthdayToday } from "../../core/birthday";
 import { gameTitleOf } from "../../titles/game-tag";
@@ -18,8 +22,18 @@ import { levelForScore } from "./rewards";
 import { registerSessions } from "./session";
 import { registerSettings } from "./settings";
 
-const unix = (d: Date | null | undefined) =>
-	d ? Math.floor(d.getTime() / 1000) : null;
+/**
+ * Unix seconds; null for "never": past the contract's `UnixSeconds` range,
+ * like the lifetime Titan+ sentinel (`PLUS_LIFETIME`, year 9999), which the
+ * plugin reads as lifetime.
+ */
+function unix(d: Date | null | undefined): number | null {
+	if (!d) {
+		return null;
+	}
+	const s = Math.floor(d.getTime() / 1000);
+	return s > UNIX_SECONDS_MAX ? null : s;
+}
 
 let registered = false;
 

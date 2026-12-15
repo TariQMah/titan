@@ -1,9 +1,15 @@
-import type { ChatChannel } from "@hype/contracts/chat";
+import type { ChatAuthor, ChatChannel } from "@hype/contracts/chat";
+import { channelName, channelSubline } from "@hype/contracts/chat-view";
 import { Button } from "@hype/ui/components/button";
 import { Skeleton } from "@hype/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { ArrowDownIcon, LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
+import {
+	ArrowDownIcon,
+	ArrowLeftIcon,
+	LoaderCircleIcon,
+	RefreshCwIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -11,8 +17,9 @@ import { toast } from "sonner";
 import { chatRows } from "../lib/chat";
 import { retryChat } from "../lib/chat-send";
 import type { FailedMessage } from "../lib/chat-store";
-import { readMarks, useFailedMessages } from "../lib/chat-store";
-import { errorMessage } from "../lib/tauri";
+import { useFailedMessages } from "../lib/chat-store";
+import { useAccount } from "../lib/queries";
+import { call, errorMessage } from "../lib/tauri";
 import { useChatFeed } from "../lib/use-chat-feed";
 import {
 	FailedBubble,
@@ -61,11 +68,51 @@ function ThreadSkeleton() {
 	);
 }
 
-function channelSubline(channel: ChatChannel): string {
-	if (channel.kind === "global") {
-		return "Every server";
-	}
-	return `${channel.players}/${channel.slots} playing · ${channel.map || "Map unknown"}`;
+/** Staff roles that may delete chat lines (the server's `requireRole("mod")`). */
+const MOD_ROLES = new Set(["admin", "mod", "root"]);
+
+/** Whether the signed-in player is staff (may delete chat lines). */
+function useCanModerate(): boolean {
+	const role = useAccount().data?.user.role;
+	return role ? MOD_ROLES.has(role) : false;
+}
+
+/** The channel's name, map and online count; "Back" when the list is hidden. */
+function ConversationHeader({
+	channel,
+	onBack,
+	players,
+}: {
+	channel: ChatChannel;
+	onBack?: () => void;
+	/** Who is in the channel, once it has loaded. */
+	players: ChatAuthor[] | null;
+}) {
+	return (
+		<header className="flex shrink-0 items-center gap-3 px-3 py-3 @min-[560px]:px-5">
+			{onBack ? (
+				<Button
+					aria-label="Back to channels"
+					className="rounded-full @min-[560px]:hidden"
+					onClick={onBack}
+					size="icon-lg"
+					variant="ghost"
+				>
+					<ArrowLeftIcon />
+				</Button>
+			) : null}
+			<ChannelAvatar channel={channel} size="md" />
+			<div className="min-w-0 flex-1">
+				<h2 className="truncate text-[17px] leading-tight font-bold">
+					{channelName(channel)}
+				</h2>
+				<p className="text-muted-foreground truncate text-sm">
+					{channelSubline(channel)}
+				</p>
+			</div>
+			{players ? <ChannelPlayersButton players={players} /> : null}
+		</header>
+	);
 }
 
 /**
@@ -74,8 +121,17 @@ function channelSubline(channel: ChatChannel): string {
  * the bottom, older pages on request, the top line never faded or cut), the
  * player's failed lines kept per channel with Retry, and the message box.
  */
-export function Conversation({ channel }: { channel: ChatChannel }) {
+export function Conversation({
+	channel,
+	onBack,
+}: {
+	channel: ChatChannel;
+	/** Back to the channel list, when the window is too narrow for both. */
+	onBack?: () => void;
+}) {
 	const feed = useChatFeed(channel.id);
+	const canModerate = useCanModerate();
+	const name = channelName(channel);
 	const failed = useFailedMessages(channel.id);
 	const client = useQueryClient();
 	const scroller = useRef<HTMLDivElement>(null);
@@ -121,14 +177,6 @@ export function Conversation({ channel }: { channel: ChatChannel }) {
 		}
 		return () => observer.disconnect();
 	}, [ready]);
-
-	// What is on screen counts as read (the channel list's dots).
-	const newest = feed.items.at(-1)?.createdAt;
-	useEffect(() => {
-		if (newest) {
-			readMarks.mark(channel.id, newest);
-		}
-	}, [channel.id, newest]);
 
 	// The marker goes once the player has been at the bottom, looking, a moment.
 	const { clearMarker, markerBefore } = feed;
@@ -184,6 +232,15 @@ export function Conversation({ channel }: { channel: ChatChannel }) {
 			);
 	};
 
+	const { remove } = feed;
+	const deleteMessage = (id: string) => {
+		call("chat_delete", { id })
+			.then(() => remove(id))
+			.catch((error: unknown) =>
+				toast.error(`Couldn't delete the message: ${errorMessage(error)}`)
+			);
+	};
+
 	let body: ReactNode;
 	if (feed.open.isError && !feed.ready) {
 		body = (
@@ -209,7 +266,7 @@ export function Conversation({ channel }: { channel: ChatChannel }) {
 		body = (
 			<div className="relative flex min-h-0 flex-1 flex-col">
 				<div
-					aria-label={`${channel.name} messages`}
+					aria-label={`${name} messages`}
 					className="flex min-h-0 flex-1 flex-col overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_24px)] px-4 pt-6 pb-2"
 					onScroll={(event) => {
 						const el = event.currentTarget;
@@ -255,9 +312,11 @@ export function Conversation({ channel }: { channel: ChatChannel }) {
 									}
 									return (
 										<MessageBubbles
+											canModerate={canModerate}
 											emotes={feed.emotes}
 											group={row.group}
 											key={row.group.id}
+											onDelete={deleteMessage}
 											showServer={channel.kind === "global"}
 										/>
 									);
@@ -293,21 +352,14 @@ export function Conversation({ channel }: { channel: ChatChannel }) {
 
 	return (
 		<section
-			aria-label={channel.name}
+			aria-label={name}
 			className="flex min-w-0 flex-1 flex-col overflow-hidden"
 		>
-			<header className="flex h-14 shrink-0 items-center gap-3 px-4">
-				<ChannelAvatar channel={channel} />
-				<div className="min-w-0 flex-1">
-					<h2 className="truncate text-[17px] leading-tight font-semibold">
-						{channel.name}
-					</h2>
-					<p className="text-muted-foreground truncate text-xs">
-						{channelSubline(channel)}
-					</p>
-				</div>
-				{feed.ready ? <ChannelPlayersButton players={feed.players} /> : null}
-			</header>
+			<ConversationHeader
+				channel={channel}
+				onBack={onBack}
+				players={feed.ready ? feed.players : null}
+			/>
 			<div className="relative flex min-h-0 flex-1 flex-col">
 				{feed.reconnecting ? (
 					<p

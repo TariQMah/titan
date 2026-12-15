@@ -1,5 +1,5 @@
 titan.tf BRAND KIT
-https://hype.titan.tf/brand
+https://titan.tf/brand
 
 THE MARK
 A sword whose cross guard is the T of Titan. Use it in one colour on a plain

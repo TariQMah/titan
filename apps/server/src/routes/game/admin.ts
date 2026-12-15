@@ -17,7 +17,9 @@ import { idempotent } from "../../lib/idempotency";
 import { logStaffAction } from "../../services/admin/logs";
 import { listEvents, serverSync } from "../../services/game/core/audit";
 import { unsuspendServer } from "../../services/game/core/budgets";
+import { resolveDevServerAlert } from "../../services/game/core/dev-guard";
 import { rebindInstall } from "../../services/game/core/install";
+import { assertDevTrustAllowed } from "../../services/servers/dev-trust";
 import { actorOf } from "../admin/shared";
 
 /** `address (id)` of a game server for the staff audit log. */
@@ -99,6 +101,14 @@ export const adminGameRoutes = new Hono<AppEnv>()
 					"Give a reason for the trust change."
 				);
 			}
+			if (body.trust === "dev") {
+				const server = await GameServerModel.findById(c.req.valid("param").id)
+					.select("address locked")
+					.lean();
+				if (server) {
+					assertDevTrustAllowed({ ...server, trust: "dev" });
+				}
+			}
 			const $set: Record<string, unknown> = {};
 			if (body.trust) {
 				$set.trust = body.trust;
@@ -128,6 +138,9 @@ export const adminGameRoutes = new Hono<AppEnv>()
 				actorOf(c),
 				`changed game API trust of ${await serverLabel(id)}: ${change}${body.reason ? ` (${body.reason})` : ""}`
 			);
+			if (body.trust && body.trust !== "dev") {
+				await resolveDevServerAlert(id, new Date());
+			}
 			return c.json({ ok: true });
 		}
 	)

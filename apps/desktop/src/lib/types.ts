@@ -3,6 +3,7 @@
 // are passed through from the site API unchanged, so they use its contracts.
 import type {
 	ChannelList,
+	EmotesResponse,
 	MessagesResponse,
 	OpenChannelResponse,
 	PostMessageResponse,
@@ -166,6 +167,33 @@ export interface CustomOverview {
 	totalSize: number;
 }
 
+/** Old Titan 2 DLC found directly in tf/custom (`scan_legacy_content`). */
+export interface LegacyEntry {
+	/** VPK data chunks moved with the entry. */
+	chunks: string[];
+	fileCount: number;
+	kind: "folder" | "vpk" | "file";
+	name: string;
+	/** Every file is a known DLC file, or it is named like the DLC. */
+	reason: "known_files" | "known_name";
+	size: number;
+}
+
+export interface LegacyScan {
+	customDir: string;
+	entries: LegacyEntry[];
+	totalSize: number;
+}
+
+export interface LegacyCleanup {
+	/** tf/custom/_titan_backup_<date>, where the entries were moved. */
+	backupDir: string;
+	/** Folder name inside tf/custom, passed back to undo the move. */
+	backupName: string;
+	moved: string[];
+	size: number;
+}
+
 export interface BackupInfo {
 	created: number;
 	name: string;
@@ -184,9 +212,13 @@ export interface Server {
 	alias: string;
 	countryId: string;
 	featured: boolean;
+	/** Hosting provider from the API, e.g. "Azure". */
+	host: string;
 	id: string;
 	live: boolean;
 	region: string;
+	/** Region title from the API, e.g. "Southeast Asia (Singapore)". */
+	regionName: string;
 	serverId: string;
 	state: {
 		bots: number;
@@ -277,6 +309,9 @@ export interface Commands {
 	cancel_content_operation: { args: { key: string }; result: boolean };
 	cancel_sign_in: { args: undefined; result: null };
 	chat_channels: { args: undefined; result: ChannelList };
+	/** Staff only (the server checks the role). */
+	chat_delete: { args: { id: string }; result: { ok: boolean } };
+	chat_emotes: { args: undefined; result: EmotesResponse };
 	chat_messages: {
 		args: {
 			after?: string | null;
@@ -303,7 +338,7 @@ export interface Commands {
 	get_notifications: { args: undefined; result: NotificationItem[] };
 	get_settings: { args: undefined; result: Settings };
 	install_content_pack: {
-		args: { key: string; mode?: "install" | "repair" };
+		args: { key: string; mode?: "install" | "repair" | "fresh" };
 		result: InstallReport;
 	};
 	install_update: { args: undefined; result: null };
@@ -325,6 +360,7 @@ export interface Commands {
 	/** Opens a titan.tf page (`/notifications`) in the system browser. */
 	open_site: { args: { path: string }; result: null };
 	quit_app: { args: undefined; result: null };
+	remove_legacy_content: { args: { names: string[] }; result: LegacyCleanup };
 	report_client_error: {
 		args: {
 			report: {
@@ -341,9 +377,14 @@ export interface Commands {
 		args: { path: string };
 		result: { files: number; previous: string | null };
 	};
+	restore_legacy_content: {
+		args: { backup: string };
+		result: { restored: string[] };
+	};
 	revoke_other_sessions: { args: undefined; result: number };
 	/** `current`: this device's own session was signed out. */
 	revoke_session: { args: { id: string }; result: { current: boolean } };
+	scan_legacy_content: { args: undefined; result: LegacyScan };
 	set_custom_entry_enabled: {
 		args: { enabled: boolean; name: string };
 		result: null;

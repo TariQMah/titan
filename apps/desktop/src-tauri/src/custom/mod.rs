@@ -1,9 +1,9 @@
-//! `tf/custom` manager: list entries (folders + VPKs) with type detection,
-//! sizes and conflicts; enable/disable (move to `tf/custom_disabled`); open;
-//! delete; backup/restore.
+//! `tf/custom` manager: list entries (folders + VPKs) with type detection, sizes and conflicts;
+//! enable/disable (move to `tf/custom_disabled`); open; delete; backup/restore; old DLC cleanup.
 
 pub mod backup;
 pub mod detect;
+pub mod legacy;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};

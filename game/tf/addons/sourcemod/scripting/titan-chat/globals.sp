@@ -10,10 +10,6 @@
 #define CHAT_PREFIX_LEVEL_TIER 1
 #define CHAT_PREFIX_MAX 25
 
-/** Anti-spam (legacy MAX_CHAT_ANTISPAM_STRIKES). */
-#define ANTISPAM_MAX_STRIKES 5
-#define ANTISPAM_WARN_STRIKES 3
-
 /** Legacy colours (morecolors titan palette). */
 #define C_DEFAULT "\x01"
 #define C_WHITE "\x07FFFFFF"

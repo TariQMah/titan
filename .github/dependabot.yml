@@ -57,6 +57,19 @@ updates:
     groups:
       mcp:
         patterns: ["*"]
+  # The release signer (scripts/release/signer: tauri-cli only, own package.json
+  # + bun.lock outside the root workspaces; desktop.yml installs it with
+  # --frozen-lockfile --ignore-scripts next to the updater key).
+  - package-ecosystem: bun
+    directory: /scripts/release/signer
+    schedule:
+      interval: weekly
+      day: monday
+    # Supply-chain cooldown (see the root bun entry).
+    cooldown:
+      default-days: 14
+      semver-major-days: 30
+    open-pull-requests-limit: 2
   # Actions are SHA-pinned (`uses: owner/repo@<sha> # vX.Y.Z`); Dependabot
   # bumps the SHA and the comment together, in one grouped PR.
   - package-ecosystem: github-actions

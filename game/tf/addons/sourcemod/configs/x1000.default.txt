@@ -1010,7 +1010,8 @@
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 		"attach particle effect static" "77" //Particle: Something Burning This Way Comes
-		"fire rate bonus" "0.4" //+1000% Firing Rate
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"SET BONUS: special dsp" "38"
 		"fire retardant" "1"
 		"airblast vulnerability multiplier" "0"
@@ -1232,7 +1233,8 @@
 	}
 	"423" //Stock Melee Reskin, Saxxy
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage		
 	}
@@ -1283,6 +1285,7 @@
 		"Reload time decreased" "-49" //+5000% reload speed
 		"fire rate bonus" "-99" //+10000% firing speed
 		"clip size penalty" "0.2" //-80% clip size
+		"damage bonus" "3" //+200% Damage
 	}
 	"449" //Winger
 	{
@@ -1327,7 +1330,8 @@
 	}
 	"474" //Stock Melee Reskin, Conscientious Objector
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 	}
@@ -1584,7 +1588,8 @@
 	}
 	"880" //Stock Melee Reskin, Freedom Staff
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 	}
@@ -1594,8 +1599,8 @@
 	}
 	"939" //Stock Melee Reskin, Bat Outta Hell
 	{
-		"fire rate bonus" "-9" //+1000% Firing Rate
-		"damage bonus" "11" //+1000% Damage
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 	}
@@ -1604,9 +1609,10 @@
 		"mult decloak rate" "-8" //100x decloak speed
 		"mult cloak rate" "-8" //100x cloak speed
 	}
-	"880" //Stock Melee Reskin, Memory Maker
+	"954" //Stock Melee Reskin, Memory Maker
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 	}
@@ -1679,7 +1685,8 @@
 	}
 	"1013" //Stock Melee Reskin, The Ham Shank
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"SET BONUS: chance of hunger decrease" "11" //1000% Chane of Hunger Decrease
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
@@ -1687,7 +1694,8 @@
 	}
 	"1071" //Stock Melee Reskin,  The Golden Frying Pan
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 		"attach particle effect static" "17" //Particle: Sunbeams
@@ -1799,14 +1807,16 @@
 	}
 	"1123" //Stock Melee Reskin, The Necro Smasher
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 		"attach particle effect static" "81" //Particle: Bonzo the all gnawing
 	}
 	"1127" //Stock Melee Reskin, Crossing Guard
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage
 	}
@@ -2822,7 +2832,8 @@
 	}
 	"30758" //Stock Melee Reskin, Prinny Machete
 	{
-		"fire rate bonus" "-19" //2000% faster firing speed
+		"fire rate bonus" "0.4" //+150% Firing Rate (0.32s swing)
+		"damage bonus" "8" //+700% Damage
 		"crit kill will gib" "1" //Crit kill will gib
 		"cancel falling damage" "1" //Cancel falling damage	
 		"attach particle effect static" "98" //Particle: Ancient Codex

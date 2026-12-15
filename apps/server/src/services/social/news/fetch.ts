@@ -76,8 +76,7 @@ export type FetchResult =
 			url: string;
 	  };
 
-export const USER_AGENT =
-	"TitanNewsBot/1.0 (+https://titan.tf/docs/community/news-bots)";
+export const USER_AGENT = "TitanNewsBot/1.0 (+https://titan.tf)";
 
 /** Resolves the host and returns the one address the socket may use. */
 async function vetHost(url: URL, deps: FetchDeps): Promise<ResolvedAddress> {

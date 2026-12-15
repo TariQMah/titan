@@ -32,7 +32,7 @@ The regions are SEA, EU, NA, SA, OCE, Asia and MEA. The region owner is the only
 
 The [Titles](/titles) page shows who holds each title right now. If you hold several, the highest one shows beside your name and the rest are in its tooltip.
 
-Related: [Titles docs](https://hype-docs.titan.tf/docs/community/titles), [Leaderboards](/leaderboards). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Titles docs](https://titan.tf/docs/community/titles), [Leaderboards](/leaderboards). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -106,7 +106,7 @@ Related: [Levels and XP table](/help/article/31), [What is the progression syste
 
 Your level and XP are shown on your profile. Type \`!boosts\` in game to see which XP boosts are active for you.
 
-Related: [Levels and XP table](/help/article/31), [Levels and boosts docs](https://hype-docs.titan.tf/docs/getting-started/levels), [Progression docs](https://hype-docs.titan.tf/docs/progression). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Levels and XP table](/help/article/31), [Levels and boosts docs](https://titan.tf/docs/getting-started/levels), [Progression docs](https://titan.tf/docs/progression). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: true,

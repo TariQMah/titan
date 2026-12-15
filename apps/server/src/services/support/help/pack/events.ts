@@ -43,7 +43,7 @@ If you edit an approved event, it goes back to review. You can see and delete yo
 
 The [Calendar](/calendar) is where admins post longer announcements, such as patch notes for an update.
 
-Related: [What are the types of events?](/help/article/17), [Events docs](https://hype-docs.titan.tf/docs/community/events). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [What are the types of events?](/help/article/17), [Events docs](https://titan.tf/docs/community/events). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -83,7 +83,7 @@ Rewards other than credits need at least **5 hours** of total play on Titan serv
 - Banned accounts cannot open doors.
 - Other players cannot see which doors you opened.
 
-Related: [Advent calendar docs](https://hype-docs.titan.tf/docs/community/advent-calendar), [What are the types of events?](/help/article/17). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Advent calendar docs](https://titan.tf/docs/community/advent-calendar), [What are the types of events?](/help/article/17). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -123,7 +123,7 @@ A major update brings new features across every server and the website at once. 
 
 Admins also post longer announcements on the [Calendar](/calendar).
 
-Related: [Events docs](https://hype-docs.titan.tf/docs/community/events), [My events](/events/my). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Events docs](https://titan.tf/docs/community/events), [My events](/events/my). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: true,
@@ -205,7 +205,7 @@ The raid boost adds to your other boosts. For example, playing the raid mode dur
 
 The [Raids](/raids) page shows today's raid and the recent ones. New raids are also announced in the [Activity](/activity) feed. Type \`!boosts\` in game to check that the raid boost is active for you.
 
-Related: [What are the types of events?](/help/article/17), [Events docs](https://hype-docs.titan.tf/docs/community/events). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [What are the types of events?](/help/article/17), [Events docs](https://titan.tf/docs/community/events). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,

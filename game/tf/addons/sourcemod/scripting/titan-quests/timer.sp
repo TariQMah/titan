@@ -25,7 +25,7 @@ static void Timer_RequestDropCheck(bool announce)
 		TitanAPI_AddCounter(client, key, 1);
 		if (announce && g_bSyncNotify[client])
 		{
-			PrintHintText(client, "Syncing Quests..");
+			PrintHintText(client, "Syncing Contracts..");
 		}
 	}
 	TitanAPI_FlushCounters();

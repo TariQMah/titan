@@ -1,15 +1,19 @@
 // Browser mock of the signed-in features (src-tauri/src/{account,chat,
 // window_chrome}.rs), split out of mock.ts. Scenarios: `notifications-error`,
 // `chat-error`, `chat-offline`, `chat-send-fails`, `chat-empty`,
-// `caption-custom` (the UI draws the window caption).
+// `chat-no-channels`, `emotes-error`, `caption-custom` (the UI draws the
+// window caption).
 import type { ChatAuthor, ChatMessage } from "@hype/contracts/chat";
 import type { SessionItem } from "@hype/contracts/core";
 
+import { mockEmoteItems } from "./mock-emotes";
 import type { Account, Commands, NotificationItem } from "./types";
 
 type Names =
 	| "cancel_sign_in"
 	| "chat_channels"
+	| "chat_delete"
+	| "chat_emotes"
 	| "chat_messages"
 	| "chat_open"
 	| "chat_send"
@@ -59,7 +63,7 @@ const author = (
 	...extra,
 });
 
-// Shaped like the real feed (hype.titan.tf/api/chat, 12 Dec): game-origin
+// Shaped like the real feed (titan.tf/api/chat, 12 Dec): game-origin
 // lines from MvM servers, each with its server and map. Dev and e2e only.
 const ME = author("mockplayer", "76561198000000000", 42, {
 	badge: "plus",
@@ -76,6 +80,7 @@ const US1 = "74.91.123.229:27015";
 const OFFLINE = "5.161.106.233:27015";
 
 interface Channel {
+	country: string;
 	id: string;
 	map: string;
 	name: string;
@@ -84,8 +89,9 @@ interface Channel {
 }
 
 const CHANNELS: Channel[] = [
-	{ id: "global", map: "", name: "Global", players: 9, slots: 38 },
+	{ country: "", id: "global", map: "", name: "Global", players: 9, slots: 38 },
 	{
+		country: "us",
 		id: US1,
 		map: "mvm_coaltown",
 		name: "US - MvM x100",
@@ -93,6 +99,7 @@ const CHANNELS: Channel[] = [
 		slots: 6,
 	},
 	{
+		country: "de",
 		id: "116.203.180.109:27015",
 		map: "mvm_grand_canyon",
 		name: "DE - MvM x1000",
@@ -100,6 +107,7 @@ const CHANNELS: Channel[] = [
 		slots: 32,
 	},
 	{
+		country: "sg",
 		id: OFFLINE,
 		map: "mvm_mannworks",
 		name: "SG - MvM x10",
@@ -110,6 +118,8 @@ const CHANNELS: Channel[] = [
 
 const playersIn = (channel: string) =>
 	channel === "global" ? [RIVET, KIWI, BOLT] : [RIVET, KIWI];
+
+const EMOTE_ITEMS = mockEmoteItems(EMOTE_SVG, ME, KIWI, RIVET);
 
 const DE = "DE - MvM x1000";
 const US = "US - MvM x100";
@@ -179,7 +189,11 @@ export function createAccountMock(
 	if (empty) {
 		messages.clear();
 	}
-	const listed = empty ? CHANNELS.slice(0, 1) : CHANNELS;
+	// `chat-no-channels`: the API lists nothing at all.
+	let listed = empty ? CHANNELS.slice(0, 1) : CHANNELS;
+	if (scenarios.has("chat-no-channels")) {
+		listed = [];
+	}
 	const pending = new Map<string, ChatMessage[]>();
 	const PAGE = 14;
 	let sendFailed = false;
@@ -259,7 +273,7 @@ export function createAccountMock(
 			if (scenarios.has("chat-error")) {
 				throw fail(
 					"NETWORK",
-					"network error: error sending request for url (https://hype.titan.tf/api/chat/channels)"
+					"network error: error sending request for url (https://titan.tf/api/chat/channels)"
 				);
 			}
 			return {
@@ -267,7 +281,7 @@ export function createAccountMock(
 					const last = messages.get(c.id)?.at(-1);
 					return {
 						connecting: 0,
-						countryId: c.id === "global" ? "" : "us",
+						countryId: c.country,
 						flagId: "",
 						id: c.id,
 						joinable: c.id !== OFFLINE,
@@ -291,6 +305,29 @@ export function createAccountMock(
 				global: empty ? { players: 0, slots: 0 } : { players: 9, slots: 38 },
 			};
 		},
+		chat_delete: ({ id }) => {
+			requireSession();
+			if (session.account()?.user.role !== "mod") {
+				throw fail("API", "Forbidden");
+			}
+			for (const [channel, list] of messages) {
+				messages.set(
+					channel,
+					list.filter((m) => m.id !== id)
+				);
+			}
+			return { ok: true };
+		},
+		chat_emotes: () => {
+			requireSession();
+			if (scenarios.has("emotes-error")) {
+				throw fail(
+					"NETWORK",
+					"network error: error sending request for url (https://titan.tf/api/chat/emotes)"
+				);
+			}
+			return { items: EMOTE_ITEMS, quota: null };
+		},
 		chat_messages: ({ after, before, channel }) => {
 			requireSession();
 			channelOf(channel);
@@ -313,7 +350,7 @@ export function createAccountMock(
 			if (scenarios.has("chat-offline")) {
 				throw fail(
 					"NETWORK",
-					"network error: error sending request for url (https://hype.titan.tf/api/chat/messages)"
+					"network error: error sending request for url (https://titan.tf/api/chat/messages)"
 				);
 			}
 			const fresh = pending.get(channel) ?? [];
@@ -364,7 +401,7 @@ export function createAccountMock(
 				sendFailed = true;
 				throw fail(
 					"NETWORK",
-					"network error: error sending request for url (https://hype.titan.tf/api/chat/messages)"
+					"network error: error sending request for url (https://titan.tf/api/chat/messages)"
 				);
 			}
 			const item = message(channel, ME, clean, 0, "");

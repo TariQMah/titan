@@ -17,10 +17,10 @@ const SECTIONS: LegalDocSection[] = [
 		body: (
 			<>
 				<p>
-					titan.tf is the website at hype.titan.tf, the Titan Team Fortress 2
-					game servers, and the Titan desktop app, mobile app and browser
-					extension. We run it as a community service, and we change, add and
-					remove features over time.
+					titan.tf is the website at titan.tf, the Titan Team Fortress 2 game
+					servers, and the Titan desktop app, mobile app and browser extension.
+					We run it as a community service, and we change, add and remove
+					features over time.
 				</p>
 				<p>
 					<LegalEntityLine /> ("we" and "us" on this page). These terms are an

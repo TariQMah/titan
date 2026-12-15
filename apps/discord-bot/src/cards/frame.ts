@@ -17,7 +17,7 @@ export type CardSpec =
 	| {
 			kind: "rank";
 			player: PlayerCard;
-			/** Host of the website, shown in the header (e.g. hype.titan.tf). */
+			/** Host of the website, shown in the header (e.g. titan.tf). */
 			site: string;
 	  }
 	| {

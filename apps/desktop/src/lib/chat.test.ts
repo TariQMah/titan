@@ -3,13 +3,9 @@ import type { ChatMessage, ChatPresence } from "@hype/contracts/chat";
 
 import {
 	bubblePosition,
-	channelInitials,
-	channelPreview,
 	chatRows,
 	groupMessages,
-	isUnread,
 	laterId,
-	matchesSearch,
 	messageParts,
 	originText,
 	unseen,
@@ -118,17 +114,6 @@ describe("chat helpers", () => {
 		expect(uuidV4()).not.toBe(key);
 	});
 
-	test("channel previews", () => {
-		const base = { last: null, map: "ctf_2fort", players: 3, slots: 24 };
-		expect(channelPreview(base)).toBe("3/24 · ctf_2fort");
-		expect(
-			channelPreview({
-				...base,
-				last: { author: "Scout", message: "gg", mine: true },
-			})
-		).toBe("You: gg");
-	});
-
 	test("rows merge joins and leaves by time and place the unread marker", () => {
 		const a = msg("a", "1", "2026-12-12T10:00:00Z");
 		const b = msg("b", "1", "2026-12-12T10:01:00Z");
@@ -180,31 +165,5 @@ describe("chat helpers", () => {
 			"marker",
 			"e:named",
 		]);
-	});
-
-	test("server initials: a region code, else the first two words", () => {
-		expect(channelInitials("US - MvM x100")).toBe("US");
-		expect(channelInitials("DE - MvM x1000")).toBe("DE");
-		expect(channelInitials("SG - MvM x10")).toBe("SG");
-		expect(channelInitials("titan jump academy")).toBe("TJ");
-		expect(channelInitials("Payload")).toBe("P");
-		expect(channelInitials(" - ")).toBe("?");
-	});
-
-	test("a channel is unread when someone else wrote after the read mark", () => {
-		const last = { at: "2026-12-12T10:05:00Z", mine: false };
-		expect(isUnread({ last }, undefined)).toBe(true);
-		expect(isUnread({ last }, "2026-12-12T10:04:00Z")).toBe(true);
-		expect(isUnread({ last }, "2026-12-12T10:05:00Z")).toBe(false);
-		expect(isUnread({ last: { ...last, mine: true } }, undefined)).toBe(false);
-		expect(isUnread({ last: null }, undefined)).toBe(false);
-	});
-
-	test("search matches the name or the map, any case", () => {
-		const channel = { map: "mvm_coaltown", name: "US - MvM x100" };
-		expect(matchesSearch(channel, "")).toBe(true);
-		expect(matchesSearch(channel, " us ")).toBe(true);
-		expect(matchesSearch(channel, "COALTOWN")).toBe(true);
-		expect(matchesSearch(channel, "2fort")).toBe(false);
 	});
 });

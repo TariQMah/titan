@@ -5,6 +5,8 @@
 // `welcome.text` (default text / bootstrap.default.json) is shown.
 
 #define WELCOME_CACHE_SECONDS 3600
+/** Served locally while this young (titan-api freshSeconds): no round trip. */
+#define WELCOME_FRESH_SECONDS 600
 
 void Welcome_Init()
 {
@@ -29,7 +31,7 @@ public Action Command_Welcome(int client, int args)
 	Server_GetType(type, sizeof(type));
 	StringMap query = new StringMap();
 	query.SetString("gamemode", type);
-	TitanAPI_Get("/server/welcome", query, Welcome_OnLoaded, GetClientUserId(client), WELCOME_CACHE_SECONDS);
+	TitanAPI_Get("/server/welcome", query, Welcome_OnLoaded, GetClientUserId(client), WELCOME_CACHE_SECONDS, 0, WELCOME_FRESH_SECONDS);
 	delete query;
 	return Plugin_Handled;
 }

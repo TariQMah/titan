@@ -7,6 +7,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
 
+/// How `install_content_pack` treats what is already on disk.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallMode {
+    /// Install or delta-update using the recorded state.
+    #[default]
+    Install,
+    /// Re-hash files on disk and fix anything missing or corrupted.
+    Repair,
+    /// Download every file again into staging, ignoring what is on disk, and
+    /// swap it in: a clean copy after old content (e.g. the retired Titan 2
+    /// DLC) was moved out of tf/custom.
+    Fresh,
+}
+
 /// File written inside each installed pack folder.
 pub const STATE_FILE: &str = ".titan-pack.json";
 pub const PACK_PREFIX: &str = "titan-";
@@ -441,5 +456,21 @@ mod tests {
         let m: Manifest = serde_json::from_str(json).expect("parse");
         assert_eq!(m.summary.total_size, 5);
         assert_eq!(m.files[0].path, "a");
+    }
+
+    #[test]
+    fn install_modes_parse_from_the_ui() {
+        let mode = |s: &str| serde_json::from_str::<InstallMode>(s).expect("mode");
+        assert_eq!(mode("\"install\""), InstallMode::Install);
+        assert_eq!(mode("\"repair\""), InstallMode::Repair);
+        assert_eq!(mode("\"fresh\""), InstallMode::Fresh);
+        assert_eq!(InstallMode::default(), InstallMode::Install);
+    }
+
+    #[test]
+    fn a_fresh_plan_downloads_every_file() {
+        let plan = plan(&manifest(vec![mf("a", 'a', 1), mf("b", 'b', 2)]), &[]);
+        assert_eq!(plan.download.len(), 2);
+        assert!(plan.keep.is_empty() && plan.remove.is_empty());
     }
 }

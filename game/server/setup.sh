@@ -11,7 +11,8 @@
 #   2. this repo (sparse: game/, packages/game-contract) in /srv/titan/src at --ref (default main)
 #   3. Metamod, SourceMod, REST in Pawn from game/vendor/lock.json (sha256 checked, game stopped first)
 #   4. compiles titan-mapfetch and the titan plugins of TITAN_PLUGINS with the pinned compiler
-#      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server;
+#      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server; with
+#      TITAN_GAMEMODES=1 tf2x1000 sits in plugins/disabled and loads only on the x1000/ maps;
 #      TITAN_GAMEMODES=1 adds titan-mapconfigs and the old Hub's per-map game mode configs;
 #      TITAN_HUB_PLUGINS loads the old Hub's always-on plugins from plugins/disabled/hub)
 #   5. server.cfg, mapcycle, rcon secret, SourceMod admins (from a list kept only on the VM)
@@ -275,7 +276,15 @@ chmod -R a+rX "$BUILD"
 no_links
 as_tf2 mkdir -p "$SM/plugins/disabled" "$SM/data/sqlite" "$SM/configs/titan" "$SM/gamedata"
 want=" titan-mapfetch.smx "
-for f in "$BUILD"/plugins/*.smx; do tf2_install "$f" "$SM/plugins/"; want+="$(basename "$f") "; done
+for f in "$BUILD"/plugins/*.smx; do
+	# TITAN_GAMEMODES=1: x1000 is one game mode among the others, as on the old Hub. map-cfg/load_base.cfg
+	# (exec'd by the x1000/ map configs) loads plugins/disabled/tf2x1000 and unload_gamemodes.cfg unloads
+	# it on every other map. In plugins/ it would load on every map, game modes included.
+	if [[ $TITAN_GAMEMODES == 1 && $(basename "$f") == tf2x1000.smx ]]; then
+		as_tf2 rm -f "$SM/plugins/tf2x1000.smx"; tf2_install "$f" "$SM/plugins/disabled/"; continue
+	fi
+	tf2_install "$f" "$SM/plugins/"; want+="$(basename "$f") "
+done
 for p in $TITAN_SM_STOCK; do
 	s=$BUILD/sm/addons/sourcemod/plugins/$p.smx
 	[[ -f $s ]] || s=$BUILD/sm/addons/sourcemod/plugins/disabled/$p.smx   # mapchooser, nominations, rockthevote ship here
@@ -285,6 +294,17 @@ if [[ $TITAN_MODE == x1000 ]]; then
 	tf2_install "$X_SMX" "$SM/plugins/"; want+="tf2attributes.smx "
 	tf2_install "$X_GD" "$SM/gamedata/"
 	tf2_install "$G/tf/addons/sourcemod/configs/x1000.default.txt" "$SM/configs/"
+	# RTD (!rtd, the Pocket RTD item): perks, phrases and cvars (on, no Updater) from this repo. With
+	# TITAN_GAMEMODES=1 map-cfg/load_base.cfg loads plugins/disabled/rtd.smx on each map; without it
+	# nothing would, so it goes into plugins/ (the build is in the server archive, not this repo).
+	tf2_install "$G/tf/addons/sourcemod/configs/rtd2_perks.default.cfg" "$SM/configs/"
+	tf2_install "$G"/tf/addons/sourcemod/translations/rtd2*.phrases.txt "$SM/translations/"
+	tf2_install "$G/custom/hub/cfg/plugin.rtd.cfg" "$TF/cfg/sourcemod/"
+	if [[ $TITAN_GAMEMODES == 0 && -f $SM/plugins/disabled/rtd.smx ]]; then
+		as_tf2 cp -p "$SM/plugins/disabled/rtd.smx" "$SM/plugins/"; want+="rtd.smx "
+	elif [[ ! -f $SM/plugins/disabled/rtd.smx ]]; then
+		say "plugins/disabled/rtd.smx missing (server archive): !rtd stays off"
+	fi
 fi
 for p in $TITAN_HUB_PLUGINS; do
 	s=$SM/plugins/disabled/hub/$p.smx
@@ -295,6 +315,9 @@ if [[ $want == *" umc-core.smx "* ]]; then for p in mapchooser nominations rockt
 for f in "$SM"/plugins/*.smx; do
 	[[ $want == *" $(basename "$f") "* ]] || { as_tf2 mv -f "$f" "$SM/plugins/disabled/"; say "disabled $(basename "$f")"; }
 done
+# A loader put in by hand is disabled above: say so, the game modes (and their RTD) stop with it.
+[[ $TITAN_GAMEMODES == 0 && -f $SM/plugins/disabled/titan-mapconfigs.smx ]] \
+	&& say "TITAN_GAMEMODES=0: titan-mapconfigs is off, map-cfg game modes do not load (set it to 1 in $ENV)"
 # data the titan plugins read (never api.cfg / secrets.cfg: those hold the key, see the key slot below)
 tf2_install "$G/tf/addons/sourcemod/gamedata/tf2.titan.txt" "$SM/gamedata/"
 tf2_install "$G/tf/addons/sourcemod/configs/titan/bootstrap.default.json" "$G/tf/addons/sourcemod/configs/titan/precache.default.txt" "$SM/configs/titan/"
@@ -382,6 +405,10 @@ if [[ ! -f /etc/titan/mapcycle.txt ]]; then
 		koth_orbit_final ctf_2fort_cool > /etc/titan/mapcycle.txt
 fi
 tf2_write "$TF/cfg/mapcycle.txt" 644 < /etc/titan/mapcycle.txt
+# Join MOTD: dynamic_motd (in TITAN_HUB_PLUGINS) opens titan_dynamicmotd_url on join. Players with
+# cl_disablehtmlmotd 1 get this text instead of the stock Valve map list (cfg/motd_default.txt).
+tf2_write "$TF/cfg/motd.txt" 644 < "$G/tf/cfg/motd_default.txt"
+tf2_write "$TF/cfg/motd_text.txt" 644 < "$G/tf/cfg/motd_default.txt"
 # SourceMod admins: titan.tf staff, same group and flags as the Renown servers (all but root z and rcon m)
 c=$SM/configs
 {
@@ -411,77 +438,8 @@ say "fetching the rotation's maps"
 sudo -u tf2 python3 "$R/bin/mapfetch.py" rotation 2>>"$LOG" | while read -r l; do say "  $l"; done || true
 
 # ------------------------------------------------------------------ 7. systemd
-BIN=srcds_run_64; [[ -x $SRV/srcds_run_64 ]] || BIN=srcds_run
-[[ $TITAN_MODE == x1000 ]] && BIN=srcds_run   # tf2attributes has no 64-bit build
-unit() { local f=/etc/systemd/system/$1; local new; new=$(cat); if [[ ! -f $f ]] || [[ "$(cat "$f")" != "$new" ]]; then echo "$new" > "$f"; CHANGED=1; fi; }
-CHANGED=0
-unit titan-tf2.service <<UNIT
-[Unit]
-Description=titan TF2 server (game/server/setup.sh)
-After=network-online.target titan-mapfetch.service
-Wants=network-online.target titan-mapfetch.service
-
-[Service]
-Type=simple
-User=tf2
-Group=tf2
-WorkingDirectory=$SRV
-ExecStartPre=+$R/bin/tf2-update.sh --boot
-ExecStart=$SRV/$BIN -game tf -console -norestart -port $TITAN_PORT +clientport $((TITAN_PORT - 10)) +tv_port $((TITAN_PORT + 5)) +tv_enable 0 +maxplayers $TITAN_MAXPLAYERS +map $TITAN_MAP +ip 0.0.0.0 +servercfgfile server.cfg +mapcyclefile mapcycle.txt
-Restart=always
-RestartSec=10
-TimeoutStartSec=1800
-StandardInput=null
-LimitNOFILE=65535
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-unit titan-mapfetch.service <<UNIT
-[Unit]
-Description=titan map helper: maps on demand from FastDL, 127.0.0.1:$TITAN_MAPFETCH_PORT (game/server/mapfetch.py)
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=tf2
-Group=tf2
-ExecStart=/usr/bin/python3 $R/bin/mapfetch.py serve
-Restart=always
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=read-only
-ReadWritePaths=$TF/maps $R/state
-PrivateTmp=true
-MemoryMax=300M
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-unit titan-tf2-update.service <<UNIT
-[Unit]
-Description=titan TF2 server: update TF2 when Steam has a new build and nobody is on
-[Service]
-Type=oneshot
-ExecStart=$R/bin/tf2-update.sh
-UNIT
-unit titan-tf2-update.timer <<'UNIT'
-[Unit]
-Description=Hourly TF2 build check for the titan server
-[Timer]
-OnBootSec=20min
-OnUnitActiveSec=1h
-[Install]
-WantedBy=timers.target
-UNIT
-cat > /etc/cron.d/titan-tf2-clean <<'CRON'
-30 4 * * * tf2 find /srv/tf2/server/tf/demos /srv/tf2/server/tf/logs /srv/tf2/server/tf/addons/sourcemod/logs -type f -mtime +7 -delete 2>/dev/null; /usr/bin/python3 /srv/titan/bin/mapfetch.py evict >/dev/null 2>&1
-CRON
-systemctl daemon-reload
-systemctl enable -q titan-mapfetch.service titan-tf2.service titan-tf2-update.timer
-systemctl restart titan-mapfetch.service
-systemctl start titan-tf2-update.timer
+# shellcheck source=game/server/setup-systemd.sh
+. "$G/server/setup-systemd.sh"
 
 # ------------------------------------------------------------------ 8. (re)start the game
 if ! systemctl is-active -q titan-tf2.service; then

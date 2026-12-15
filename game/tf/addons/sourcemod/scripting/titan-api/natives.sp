@@ -410,8 +410,9 @@ public any Native_Get(Handle plugin, int numParams)
 {
 	char path[256];
 	GetNativeString(1, path, sizeof(path));
+	// freshSeconds (7th) is newer than the native: plugins built before it pass 6.
 	Http_Get(plugin, path, view_as<StringMap>(GetNativeCell(2)), GetNativeFunction(3), GetNativeCell(4),
-		GetNativeCell(5), GetNativeCell(6));
+		GetNativeCell(5), GetNativeCell(6), numParams >= 7 ? GetNativeCell(7) : 0);
 	return 0;
 }
 

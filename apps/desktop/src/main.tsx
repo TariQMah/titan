@@ -26,7 +26,7 @@ window.addEventListener("error", (event) => reportClientError(event.error));
 window.addEventListener("unhandledrejection", (event) =>
 	reportClientError(event.reason)
 );
-const root = document.querySelector<HTMLElement>("#root");
+const root = document.querySelector("#root");
 if (root) {
 	createRoot(root).render(
 		<StrictMode>

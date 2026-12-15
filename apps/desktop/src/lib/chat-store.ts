@@ -1,7 +1,5 @@
-// Chat state that outlives one open channel: messages that failed to send
-// (kept per channel, with Retry, until they go out or the player signs out)
-// and how far the player has read each channel (the list's unread dots and
-// the sidebar count, kept on this device).
+// Chat state that outlives one open channel: messages that failed to send,
+// kept per channel, with Retry, until they go out or the player signs out.
 import { useSyncExternalStore } from "react";
 
 /** A message that didn't go out: kept, faded, with a way to send it again. */
@@ -11,7 +9,6 @@ export interface FailedMessage {
 	message: string;
 }
 
-const READ_KEY = "titan.chat.read";
 const EMPTY: readonly FailedMessage[] = [];
 
 type Listener = () => void;
@@ -66,65 +63,5 @@ export function useFailedMessages(channel: string): readonly FailedMessage[] {
 	);
 }
 
-/** Newest message time read per channel id; null until first seeded. */
-type ReadMarks = Readonly<Record<string, string>>;
-
-function loadReadMarks(): ReadMarks | null {
-	try {
-		const raw = globalThis.localStorage?.getItem(READ_KEY);
-		const parsed: unknown = raw ? JSON.parse(raw) : null;
-		return parsed && typeof parsed === "object" ? (parsed as ReadMarks) : null;
-	} catch {
-		return null;
-	}
-}
-
-const readStore = createStore<ReadMarks | null>(loadReadMarks());
-/** No marks were stored on this device before this run. */
-let firstRun = readStore.get() === null;
-
-const saveReadMarks = (marks: ReadMarks) => {
-	readStore.set(marks);
-	try {
-		globalThis.localStorage?.setItem(READ_KEY, JSON.stringify(marks));
-	} catch {
-		// Storage full or blocked: the marks still hold for this run.
-	}
-};
-
-export const readMarks = {
-	/** Marks `channel` read up to `at` (never moves back). */
-	mark(channel: string, at: string) {
-		const marks = readStore.get() ?? {};
-		const before = marks[channel];
-		if (before === undefined || Date.parse(at) > Date.parse(before)) {
-			saveReadMarks({ ...marks, [channel]: at });
-		}
-	},
-	/**
-	 * First run on this device: what is already there counts as read, so
-	 * only messages that arrive from now on show as unread.
-	 */
-	seed(channels: { id: string; last: { at: string } | null }[]) {
-		if (!firstRun) {
-			return;
-		}
-		firstRun = false;
-		// The open channel may have been marked already; the rest join it.
-		const marks: Record<string, string> = { ...readStore.get() };
-		for (const c of channels) {
-			if (c.last && marks[c.id] === undefined) {
-				marks[c.id] = c.last.at;
-			}
-		}
-		saveReadMarks(marks);
-	},
-};
-
-export function useReadMarks(): ReadMarks {
-	return useSyncExternalStore(readStore.subscribe, readStore.get) ?? {};
-}
-
-/** The stores' current values (what the hooks read), for tests. */
+/** The store's current value (what the hook reads), for tests. */
 export const failedSnapshot = failedStore.get;
-export const readSnapshot = readStore.get;

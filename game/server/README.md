@@ -60,7 +60,7 @@ run `setup.sh` again.
 | `TITAN_MAP_MAX_BSP_MB` | `2048` | biggest single map after decompressing; bigger is refused while decompressing |
 | `TITAN_API_URL` | unset | Game API base URL, used with `secrets/api-token` |
 | `TITAN_LOCK` | `1` | load `titan-lock` (below); `0` only on a production server that wants sprays and map server commands |
-| `TITAN_MODE` | empty | `x1000`: the TF2x1000 game mode (weapon stats x1000, `plugins/tf2x1000.sp`, stats from `configs/x1000.default.txt`) with tf2attributes 1.7.5.1 (release build, sha256 pinned in `setup.sh`). tf2attributes has no 64-bit build, so this mode runs the 32-bit server (`srcds_run`) |
+| `TITAN_MODE` | empty | `x1000`: the TF2x1000 game mode (weapon stats x1000, `plugins/tf2x1000.sp`, stats from `configs/x1000.default.txt`) with tf2attributes 1.7.5.1 (release build, sha256 pinned in `setup.sh`). tf2attributes has no 64-bit build, so this mode runs the 32-bit server (`srcds_run`). It also sets up RTD (`!rtd`): perks, phrases and `cfg/sourcemod/plugin.rtd.cfg` from this repo; with `TITAN_GAMEMODES=0` it loads `plugins/disabled/rtd.smx` itself, with `1` the game mode config does |
 | `TITAN_GAMEMODES` | `0` | `1`: the old Hub's game modes, see [Game modes](#game-modes-old-hub) |
 | `TITAN_HUB_PLUGINS` | empty | the old Hub's always-on plugins to load, by name from `plugins/disabled/hub/`, see [Hub plugins](#hub-plugins) |
 
@@ -161,10 +161,34 @@ Left out on purpose: `updater` and `auto_steam_update` (download and run code), 
 owns bans), `discord*` and `calladmin` (webhook secrets; titan has `!report`), plugins that titan
 plugins replace (`serverhop`, `chat-processor`, `default_prefix`, `idlesystem`, `saysounds`, `stuck`,
 `trails-chroma`, `trailgun`, `resize`, `tf_tauntem`, `destroybuildings`), plugins that a game mode
-config loads itself (`rtd`, `tf_econ_data`, `GiveBotsMoreWeapons`), and ones that need what this
+config loads itself (`rtd`: on x1000 see `TITAN_MODE`; `tf_econ_data`, `GiveBotsMoreWeapons`), and ones that need what this
 server lacks (`tf2items_giveweapon`, `TF2_DrivableVehicles`, `mostactive`, `weddings`, `core`, `base`).
 
 ## Rolling back
 
 `setup.sh --ref <older sha>` installs an older commit. The previous plugin build stays in
 `/srv/titan/build.old` until the next run.
+
+## Plugin updates without a restart (plugins.titan.tf)
+
+A build host publishes compiled `.smx` files; each server pulls them and stages them for the next map
+change. Nothing changes the map, reloads plugins or restarts the server: SourceMod reloads a plugin whose
+file changed when the map changes. For a change to `titan-api.smx` (other plugins depend on it) a
+restart is still the safe way.
+
+- Publish (build host, key in `/srv/pool/secrets/r2-plugin-builds`, write access to the
+  `titan-plugin-builds` bucket only): `python3 game/scripts/plugin-upload.py --target titan --version <sha> out/*.smx`.
+  It uploads the files, then `plugins/<target>/manifest.json` (name, sha256, size per file).
+  `--list` shows earlier manifests; `--restore <stamp>` makes one live again.
+- Serve: Worker `titan-plugin-builds` at `https://plugins.titan.tf`, GET/HEAD only, answers only the
+  game server IPs listed in its code; files are cached at the edge, the manifest never is.
+- Pull (server, as `tf2`): `plugin-pull.py --target titan --plugins-dir <tf>/addons/sourcemod/plugins`
+  downloads only changed files, checks size and sha256, swaps them in by rename and keeps the previous
+  files in `<tf>/addons/sourcemod/plugin-pull-backup/<time>/` (last 5). `--dry-run`, `--status`,
+  `--rollback` (puts back the files the last pull replaced). It never deletes a plugin.
+- Install (timer OFF): `sudo sh game/server/plugin-pull-install.sh <instance> <target> <plugins dir>`.
+  Turn on with `sudo systemctl enable --now plugin-pull@<instance>.timer` (every 5 min), off with
+  `disable --now`. Logs: `journalctl -u plugin-pull@<instance>`.
+
+`setup.sh` still moves any `.smx` that is not in `TITAN_PLUGINS`/`TITAN_SM_STOCK` to `plugins/disabled`,
+so publish only plugins the server's settings list, or a later setup.sh run turns them off.

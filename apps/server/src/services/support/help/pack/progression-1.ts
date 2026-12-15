@@ -34,7 +34,7 @@ When a community challenge is running, everyone works together towards one share
 
 Type \`!challenges\` (or \`!challenge\`, \`!cha\`) to force a sync, see the community challenge, and pin challenges. If a challenge does not track, force a sync first. The [LAW modules](/challenges/law-modules) page lists the trackers each challenge uses.
 
-Related: [Challenges docs](https://hype-docs.titan.tf/docs/progression/challenges). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Challenges docs](https://titan.tf/docs/progression/challenges). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -88,7 +88,7 @@ A contract with every task done is never charged, even if you have not claimed i
 
 These are the default values; staff can change them.
 
-Related: [Contracts docs](https://hype-docs.titan.tf/docs/progression/contracts). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Contracts docs](https://titan.tf/docs/progression/contracts). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -140,7 +140,7 @@ Type \`!boosts\` in game to see which boosts are active for you right now.
 - XP vials and supply faucets are never boosted.
 - Rewards you claim on the website pay their base XP without boosts.
 
-Related: [Levels and XP table](/help/article/31), [Daily raids](/raids), [Levels and boosts docs](https://hype-docs.titan.tf/docs/getting-started/levels). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Levels and XP table](/help/article/31), [Daily raids](/raids), [Levels and boosts docs](https://titan.tf/docs/getting-started/levels). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: true,
 		legacy: false,
@@ -192,7 +192,7 @@ When you play on a Titan server, you can check the rankings in chat:
 
 \`!rank\` and \`!nrank\` can be used once every 5 seconds.
 
-Related: [Leaderboards docs](https://hype-docs.titan.tf/docs/progression/leaderboards), [Titles](/titles). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Leaderboards docs](https://titan.tf/docs/progression/leaderboards), [Titles](/titles). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -238,7 +238,7 @@ Type \`!quests\` (or \`!q\`, \`!quest\`) in game to see your quests, their progr
 - Your current quests are on the [Contracts](/contracts) page, where you can also pin them.
 - The [Quest pool](/quests) page lists every quest in the game, the disabled ones, and the most reported ones.
 
-Related: [Quests docs](https://hype-docs.titan.tf/docs/progression/quests), [Battle pass](/battlepass). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Quests docs](https://titan.tf/docs/progression/quests), [Battle pass](/battlepass). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -287,7 +287,7 @@ Badges are the only season reward. Players with the same season XP share a place
 
 The [Seasons leaderboard](/leaderboards/seasons) shows the top 100 of a running season, for everyone or for one country. When you are signed in you also see your own level and rank. Pick a past season to see its final standings. If the page says no season is running, there is nothing to earn there at the moment.
 
-Related: [Seasons docs](https://hype-docs.titan.tf/docs/progression/seasons), [Leaderboards](/leaderboards). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Seasons docs](https://titan.tf/docs/progression/seasons), [Leaderboards](/leaderboards). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -323,7 +323,7 @@ Type \`!battlepass\` to see the running campaign, the time left, your level, you
 - Battle pass XP is its own track. It does not raise your account level or your season level.
 - While a campaign is running, a quest pays less normal XP and adds battle pass XP instead.
 
-Related: [Battle pass docs](https://hype-docs.titan.tf/docs/progression/battle-pass), [Contracts and quests](/contracts). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Battle pass docs](https://titan.tf/docs/progression/battle-pass), [Contracts and quests](/contracts). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -364,7 +364,7 @@ To find any other level above 25, use: **total XP = 25,000 + (level minus 25) ×
 - Each new level gives you credits and a chest. The chest is rarer on levels ending in 0, and most 100th levels (200, 300 and so on) give a Legendary one.
 - Season levels are a separate, monthly track with their own XP curve. They do not change your account level.
 
-Related: [What is the progression system?](/help/article/23), [Levels and boosts docs](https://hype-docs.titan.tf/docs/getting-started/levels), [Seasons leaderboard](/leaderboards/seasons). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [What is the progression system?](/help/article/23), [Levels and boosts docs](https://titan.tf/docs/getting-started/levels), [Seasons leaderboard](/leaderboards/seasons). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: true,
 		legacy: true,
@@ -403,7 +403,7 @@ Your daily post pays 10 gems for each day of your streak, counted before that po
 
 The **Weekly playtime** section shows rewards for the hours you play on Titan servers in a week. These rewards are collected in game, not on the website, and reset every Monday.
 
-Related: [Dailies docs](https://hype-docs.titan.tf/docs/progression/dailies), [What is the progression system?](/help/article/23). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Dailies docs](https://titan.tf/docs/progression/dailies), [What is the progression system?](/help/article/23). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -444,7 +444,7 @@ The mission panel always shows the goal and the player count it is based on, for
 - Mission XP gets your normal XP boosts, so twilight hours or a daily raid server make a win worth more.
 - Mission XP also counts toward your season XP.
 
-Related: [Missions docs](https://hype-docs.titan.tf/docs/progression/missions), [Boosts docs](https://hype-docs.titan.tf/docs/getting-started/levels). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Missions docs](https://titan.tf/docs/progression/missions), [Boosts docs](https://titan.tf/docs/getting-started/levels). Still stuck? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,

@@ -115,6 +115,7 @@ public void OnMapStart()
 
 public void OnConfigsExecuted()
 {
+	Globals_HookServerType();
 	Globals_RefreshServerType();
 }
 

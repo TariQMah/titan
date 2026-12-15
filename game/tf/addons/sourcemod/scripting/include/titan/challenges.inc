@@ -199,7 +199,7 @@ stock bool Objective_IsLocal(LawCompiledFilter f, const char[] gamemode)
 			return false;
 		}
 	}
-	return f.gamemodes.anyCount + f.gamemodes.noneCount == 0 || Law_NameSetMatches(f.gamemodes, gamemode);
+	return f.gamemodes.anyCount + f.gamemodes.noneCount == 0 || Law_GamemodeSetMatches(f.gamemodes, gamemode);
 }
 
 /* ------------------------------- presentation ------------------------------ */

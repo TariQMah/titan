@@ -105,14 +105,14 @@ Leave a colour empty to use the default. Clear **Custom title** to remove your t
 
 ## Changing it in game
 
-Several settings also have chat commands, such as \`!tag\`, \`!tcolor\`, \`!hudcolor\`, \`!ctrail\` and \`!ctc\`. See [How do I set a custom tag?](/help/article/24) and the [command list](https://hype-docs.titan.tf/docs/commands).
+Several settings also have chat commands, such as \`!tag\`, \`!tcolor\`, \`!hudcolor\`, \`!ctrail\` and \`!ctc\`. See [How do I set a custom tag?](/help/article/24) and the [command list](https://titan.tf/docs/commands).
 
 ## Good to know
 
 - If your Titan+ ends, saving is no longer possible until you have Titan+ again.
 - Everything you set is public, so the rules apply.
 
-Related: [What is Titan Plus?](/help/article/19), [Titan+ docs](https://hype-docs.titan.tf/docs/economy/titan-plus). Need help? Open a ticket at [/tickets/new](/tickets/new).
+Related: [What is Titan Plus?](/help/article/19), [Titan+ docs](https://titan.tf/docs/economy/titan-plus). Need help? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: false,
@@ -150,7 +150,7 @@ To remove your tag, clear **Custom title** and save.
 - Your tag is public, so the server rules apply to it.
 - The same page also sets your trail, trail colour and target HUD colour.
 
-Related: [Commands](https://hype-docs.titan.tf/docs/commands), [Titan+ docs](https://hype-docs.titan.tf/docs/economy/titan-plus). Need help? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Commands](https://titan.tf/docs/commands), [Titan+ docs](https://titan.tf/docs/economy/titan-plus). Need help? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: false,
 		legacy: true,
@@ -198,7 +198,7 @@ New time is added on top of the Titan+ you already have. A Titan+ month is 31 da
 
 Once you have Titan+, use **Personalize** on the [Titan+](/plus) page to set your look.
 
-Related: [Titan+ docs](https://hype-docs.titan.tf/docs/economy/titan-plus), [Can I refund Titan Plus?](/help/article/20). Questions? Open a ticket at [/tickets/new](/tickets/new).
+Related: [Titan+ docs](https://titan.tf/docs/economy/titan-plus), [Can I refund Titan Plus?](/help/article/20). Questions? Open a ticket at [/tickets/new](/tickets/new).
 `,
 		featured: true,
 		legacy: true,

@@ -3,6 +3,8 @@
 // exercised and screenshotted with `vite dev`.
 
 import { createAccountMock } from "./mock-account";
+import { createLegacyMock } from "./mock-legacy";
+import { mockServers } from "./mock-servers";
 import { createUpdaterMock } from "./mock-updates";
 import type {
 	Account,
@@ -11,7 +13,6 @@ import type {
 	CustomEntry,
 	Events,
 	PackView,
-	Server,
 	Settings,
 } from "./types";
 
@@ -51,8 +52,12 @@ export function mockListen<E extends keyof Events>(
  * - `notifications-error`: the notifications fail to load (bad response);
  * - `chat-error`, `chat-send-fails`, `chat-offline`: the channels fail to
  *   load; the first message is not sent (Retry works); polling fails;
+ * - `chat-empty`, `chat-no-channels`: Global alone and quiet; no channels;
+ * - `emotes-error`: the emote menu fails to load;
+ * - `staff`: a moderator (may delete chat lines); `big-balances`: a huge wallet;
  * - `caption-custom`: the UI draws the window caption (Windows 10);
  * - `no-auto-update`: auto-update content is off;
+ * - `legacy-dlc`: see mock-legacy.ts;
  * - `update-downloading`, `update-ready`: see mock-updates.ts.
  */
 const scenarios = new Set(
@@ -71,9 +76,9 @@ const settings: Settings = {
 	autoUpdateContent: !scenarios.has("no-auto-update"),
 	closeToTray: true,
 	concurrency: 4,
-	favorites: [{ address: "us1.titan.tf:27015", name: "Titan US #1 — MvM" }],
+	favorites: [{ address: "sea1.titan.tf:27015", name: "Titan SEA #1 — MvM" }],
 	launchOptions: "-novid -high +exec autoexec",
-	siteUrl: "https://hype.titan.tf",
+	siteUrl: "https://titan.tf",
 	tf2Path: null,
 };
 
@@ -161,7 +166,7 @@ const packs: PackView[] = [
 let custom: CustomEntry[] = [
 	{
 		chunks: [],
-		conflicts: 2,
+		conflicts: 3,
 		contentType: "hud",
 		enabled: true,
 		fileCount: 412,
@@ -172,7 +177,7 @@ let custom: CustomEntry[] = [
 	},
 	{
 		chunks: ["hitsounds_000.vpk"],
-		conflicts: 0,
+		conflicts: 1,
 		contentType: "hitsound",
 		enabled: true,
 		fileCount: 2,
@@ -183,7 +188,7 @@ let custom: CustomEntry[] = [
 	},
 	{
 		chunks: [],
-		conflicts: 2,
+		conflicts: 3,
 		contentType: "skin",
 		enabled: true,
 		fileCount: 96,
@@ -194,7 +199,7 @@ let custom: CustomEntry[] = [
 	},
 	{
 		chunks: [],
-		conflicts: 0,
+		conflicts: 1,
 		contentType: "config",
 		enabled: true,
 		fileCount: 7,
@@ -226,108 +231,11 @@ let custom: CustomEntry[] = [
 		size: 12 * MB,
 	},
 ];
-
-// Real payload shape: `alias` is the steam://connect target (often empty),
-// the display name is the live `state.hostname`.
-const servers: Server[] = [
-	[
-		"us1",
-		"Titan US #1 — MvM",
-		"74.91.123.229:27015",
-		"North America",
-		"us",
-		"mvm_coaltown",
-		"Coal Town",
-		6,
-		6,
-	],
-	[
-		"us2",
-		"Titan US #2 — Payload",
-		"209.58.160.196:27015",
-		"North America",
-		"us",
-		"pl_upward",
-		"Upward",
-		18,
-		24,
-	],
-	[
-		"eu1",
-		"Titan EU #1 — MvM",
-		"65.108.158.65:27015",
-		"Europe",
-		"de",
-		"mvm_rottenburg",
-		"Rottenburg",
-		4,
-		6,
-	],
-	[
-		"eu2",
-		"Titan EU #2 — Chill Zone",
-		"116.203.180.109:27015",
-		"Europe",
-		"de",
-		"ctf_2fort",
-		"2Fort",
-		21,
-		32,
-	],
-	[
-		"as1",
-		"Titan Asia #1",
-		"5.161.106.233:27015",
-		"Asia",
-		"sg",
-		"koth_harvest_final",
-		"Harvest",
-		0,
-		24,
-	],
-	[
-		"br1",
-		"Titan BR #1",
-		"209.58.177.103:27015",
-		"South America",
-		"br",
-		"",
-		"",
-		0,
-		24,
-	],
-].map(
-	(
-		[id, hostname, address, region, countryId, map, mapName, players, slots],
-		i
-	) => ({
-		address: address as string,
-		alias: i % 2 === 0 ? `${id}.titan.tf:27015` : "",
-		countryId: countryId as string,
-		featured: i === 0,
-		id: `#${i + 1}`,
-		live: Boolean(map),
-		region: region as string,
-		serverId: id as string,
-		state: map
-			? {
-					bots: 0,
-					hostname: hostname as string,
-					locked: false,
-					map: map as string,
-					mapName: mapName as string,
-					players: players as number,
-					slots: slots as number,
-					status: "",
-				}
-			: null,
-		tags: [],
-	})
-);
-
 let account: Account | null = null;
 const mockAccount: Account = {
-	balances: { credits: 125_050, gems: 340, luckycoins: 12, tokens: 3 },
+	balances: scenarios.has("big-balances")
+		? { credits: 97_668_600_000, gems: 130_375, luckycoins: 0, tokens: 0 }
+		: { credits: 125_050, gems: 340, luckycoins: 12, tokens: 3 },
 	level: 42,
 	plus: true,
 	unreadNotifications: 3,
@@ -335,7 +243,7 @@ const mockAccount: Account = {
 		id: "u1",
 		image: null,
 		name: "Heavy Weapons Guy",
-		role: "user",
+		role: scenarios.has("staff") ? "mod" : "user",
 		steamId: "76561198000000000",
 	},
 };
@@ -377,7 +285,10 @@ async function withJob<T>(key: string, work: () => Promise<T>): Promise<T> {
 	}
 }
 
-async function simulateInstall(key: string, mode?: "install" | "repair") {
+async function simulateInstall(
+	key: string,
+	mode?: Commands["install_content_pack"]["args"]["mode"]
+) {
 	const pack = packs.find((p) => p.key === key);
 	if (!pack?.remote) {
 		throw mockError("NOT_FOUND", "Unknown content pack");
@@ -386,7 +297,7 @@ async function simulateInstall(key: string, mode?: "install" | "repair") {
 	let total = pack.remote.totalSize;
 	if (mode === "repair") {
 		total = 12 * MB;
-	} else if (pack.status === "outdated") {
+	} else if (pack.status === "outdated" && mode !== "fresh") {
 		total = 7 * MB;
 	}
 	const files =
@@ -404,6 +315,22 @@ async function simulateInstall(key: string, mode?: "install" | "repair") {
 	await sleep(300);
 	emit("content://progress", { ...base, phase: "planning" });
 	await sleep(300);
+	// Like Rust: a plain install of the current version finds nothing to
+	// fetch; repair re-hashes and fresh downloads everything again.
+	const plain = mode === undefined || mode === "install";
+	if (plain && pack.local?.treeHash === pack.remote.treeHash) {
+		pack.busy = false;
+		emit("content://progress", { ...base, phase: "done" });
+		return {
+			downloadedBytes: 0,
+			downloadedFiles: 0,
+			key,
+			removedFiles: 0,
+			reusedFiles: pack.remote.fileCount,
+			upToDate: true,
+			version: pack.remote.version,
+		};
+	}
 	const steps = 40;
 	for (let i = 1; i <= steps; i += 1) {
 		if (cancelled.delete(key)) {
@@ -460,6 +387,19 @@ type Impl = {
 };
 
 const updater = createUpdaterMock(scenarios, emit, mockError);
+const legacy = createLegacyMock({
+	custom: {
+		get: () => custom,
+		set: (next) => {
+			custom = next;
+		},
+	},
+	fail: mockError,
+	now: NOW,
+	packs,
+	scenarios,
+	tf2NotFound: TF2_NOT_FOUND,
+});
 const signedIn = createAccountMock(scenarios, mockError, {
 	account: () => account,
 	signIn: () => {
@@ -474,6 +414,7 @@ const signedIn = createAccountMock(scenarios, mockError, {
 
 const impl: Impl = {
 	...updater.commands,
+	...legacy.commands,
 	...signedIn.commands,
 	app_info: () => ({
 		arch: "x86_64",
@@ -548,7 +489,7 @@ const impl: Impl = {
 		if (scenarios.has("account-offline")) {
 			throw mockError(
 				"NETWORK",
-				"network error: error sending request for url (https://hype.titan.tf/api/core/me)"
+				"network error: error sending request for url (https://titan.tf/api/core/me)"
 			);
 		}
 		return account;
@@ -580,15 +521,25 @@ const impl: Impl = {
 			throw mockError("TF2_NOT_FOUND", TF2_NOT_FOUND);
 		}
 		return {
-			conflictCount: 2,
+			conflictCount: 3,
+			// Owners sorted the way TF2 searches tf/custom: the first one wins.
 			conflicts: [
 				{
-					entries: ["toonhud", "australium-rocket"],
+					entries: ["australium-rocket", "toonhud"],
 					path: "resource/ui/hudplayerhealth.res",
 				},
 				{
-					entries: ["toonhud", "australium-rocket"],
+					entries: ["australium-rocket", "toonhud"],
 					path: "scripts/hudlayout.res",
+				},
+				{
+					entries: [
+						"australium-rocket",
+						"hitsounds_dir.vpk",
+						"mastercomfig",
+						"toonhud",
+					],
+					path: "scripts/mod_textures.txt",
 				},
 			],
 			customDir:
@@ -603,10 +554,10 @@ const impl: Impl = {
 		if (scenarios.has("servers-error")) {
 			throw mockError(
 				"NETWORK",
-				"network error: error sending request for url (https://hype.titan.tf/api/servers)"
+				"network error: error sending request for url (https://titan.tf/api/servers)"
 			);
 		}
-		return scenarios.has("no-servers") ? [] : servers;
+		return scenarios.has("no-servers") ? [] : mockServers;
 	},
 	open_custom_folder: () => null,
 	open_logs_dir: () => null,
