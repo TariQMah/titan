@@ -9,7 +9,7 @@
 # What it does (game/server/README.md):
 #   1. packages, the tf2 user, SteamCMD and TF2 (app 232250)
 #   2. this repo (sparse: game/, packages/game-contract) in /srv/titan/src at --ref (default main)
-#   3. Metamod, SourceMod, REST in Pawn from game/vendor/lock.json (sha256 checked)
+#   3. Metamod, SourceMod, REST in Pawn from game/vendor/lock.json (sha256 checked, game stopped first)
 #   4. compiles titan-mapfetch and the titan plugins of TITAN_PLUGINS with the pinned compiler
 #      (TITAN_MODE=x1000 adds tf2x1000 and tf2attributes and runs the 32-bit server; with
 #      TITAN_GAMEMODES=1 tf2x1000 sits in plugins/disabled and loads only on the x1000/ maps;
@@ -88,6 +88,9 @@ no_links() {
 		[[ -z $l ]] || { say "STOP: link found at $l; remove it, then run setup.sh again"; exit 3; }
 	done
 }
+
+# Humans on the server, empty if unknown (public query: titan-server blanks rcon_password every minute)
+humans() { [[ -f $R/bin/players.py ]] || return 0; python3 "$R/bin/players.py" local "$TITAN_PORT" 2>/dev/null || true; }
 
 # ------------------------------------------------------------------ 0. run from the checkout
 # Piped from curl or started from an old copy: get the repo first, then run its setup.sh.
@@ -206,7 +209,19 @@ tf2_own
 export VENDOR_CACHE=$R/vendor-cache
 bash "$G/scripts/vendor.sh" verify >>"$LOG" 2>&1 || { say "vendor download FAILED (see $LOG)"; exit 1; }
 chmod -R a+rX "$VENDOR_CACHE"
-as_tf2 env VENDOR_CACHE="$VENDOR_CACHE" bash "$G/scripts/vendor.sh" install "$TF" >>"$LOG" 2>&1 || { say "vendor install FAILED (see $LOG)"; exit 1; }
+# The game maps the Metamod/SourceMod .so files: change them only with it stopped (13 Dec 2026 an in-place
+# rewrite crashed the 64-bit server). Stop it if nobody is on or --restart, else leave the change pending.
+vendor() { as_tf2 env VENDOR_CACHE="$VENDOR_CACHE" bash "$G/scripts/vendor.sh" "$@" "$TF"; }
+RUNTIME=current; [[ -d $TF/addons/sourcemod ]] && ! vendor check >>"$LOG" 2>&1 && RUNTIME=changed
+if [[ $RUNTIME == changed ]] && systemctl is-active -q titan-tf2.service; then
+	h=$(humans)
+	if [[ $RESTART != no ]] && [[ $RESTART == yes || $h == 0 ]]; then
+		systemctl stop titan-tf2.service; say "stopped titan-tf2 to update SourceMod/Metamod (${h:-unknown} players were on)"
+	else
+		RUNTIME=pending; say "SourceMod/Metamod update pending (--no-restart, or ${h:-unknown} players on; see $LOG): run setup.sh --restart, or again when nobody is on"
+	fi
+fi
+[[ $RUNTIME == pending ]] || vendor install >>"$LOG" 2>&1 || { say "vendor install FAILED (see $LOG)"; exit 1; }
 # Metamod loads SourceMod through this file; vendor.sh copies only the metamod binaries, not it.
 printf '"Metamod Plugin"\n{\n\t"alias"\t\t"sourcemod"\n\t"file"\t\t"addons/sourcemod/bin/sourcemod_mm"\n}\n' | tf2_write "$TF/addons/metamod/sourcemod.vdf" 644
 # TITAN_MODE=x1000: tf2attributes 1.7.5.1 (FlaminSarge). The release build, pinned by sha256 like
@@ -308,6 +323,13 @@ tf2_install "$G/tf/addons/sourcemod/gamedata/tf2.titan.txt" "$SM/gamedata/"
 tf2_install "$G/tf/addons/sourcemod/configs/titan/bootstrap.default.json" "$G/tf/addons/sourcemod/configs/titan/precache.default.txt" "$SM/configs/titan/"
 as_tf2 cp -rn "$BUILD/sm/addons/sourcemod/translations/." "$SM/translations/" 2>/dev/null || true
 as_tf2 cp -rn "$BUILD/sm/addons/sourcemod/configs/." "$SM/configs/" 2>/dev/null || true   # stock defaults only where missing
+# SourceMod's gamedata updater stays off, forced on every run: it put git7265 gamedata on the git7255 x1000
+# server on 13 Dec 2026 and the teleporter detour crashed it (docs/game/VENDOR.md).
+CORE=$SM/configs/core.cfg
+if ! as_tf2 grep -Eq '^[[:space:]]*"DisableAutoUpdate"[[:space:]]+"yes"' "$CORE"; then
+	as_tf2 grep -Eq '^[[:space:]]*"DisableAutoUpdate"' "$CORE" || { say "STOP: no DisableAutoUpdate key in $CORE"; exit 3; }
+	as_tf2 sed -E 's/^([[:space:]]*"DisableAutoUpdate"[[:space:]]+)"[^"]*"/\1"yes"/' "$CORE" | tf2_write "$CORE" 644; say "SourceMod gamedata auto-update turned off in $CORE"
+fi
 as_tf2 cp -rn "$BUILD/sm/cfg/sourcemod" "$TF/cfg/" 2>/dev/null || true
 # TITAN_GAMEMODES=1: the Hub's per-map configs (game/custom/hub/map-cfg), replaced as a whole
 if [[ $TITAN_GAMEMODES == 1 ]]; then
@@ -420,8 +442,6 @@ sudo -u tf2 python3 "$R/bin/mapfetch.py" rotation 2>>"$LOG" | while read -r l; d
 . "$G/server/setup-systemd.sh"
 
 # ------------------------------------------------------------------ 8. (re)start the game
-# public server query, not RCON: titan-server blanks rcon_password every minute
-humans() { python3 "$R/bin/players.py" local "$TITAN_PORT" 2>/dev/null || true; }
 if ! systemctl is-active -q titan-tf2.service; then
 	systemctl start titan-tf2.service; say "started titan-tf2"
 elif [[ $RESTART == no ]]; then

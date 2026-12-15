@@ -29,6 +29,7 @@ const SESSION_LINE =
 	/(?:Error log file|SourceMod error) session (?:started|closed)/u;
 const MAP_INFO_LINE = /^Info \(map ".*"\) \(file ".*"\)$/u;
 const FAILED_EXTENSION = /<FAILED>|<NO FILE>/u;
+const SIGSCAN_FAILED = /\[(?<ext>[^\]]+)\] Sigscan for (?<name>\S+) failed/u;
 
 export function parseTestLines(text: string): Map<string, SuiteResult> {
 	const suites = new Map<string, SuiteResult>();
@@ -119,6 +120,23 @@ export function parseErrorLog(text: string): string[] {
 		entries.push(body);
 	}
 	return entries;
+}
+
+/**
+ * Gamedata signatures that did not resolve ("[SDKTOOLS] Sigscan for FireOutput
+ * failed"), one "EXT name" each, without repeats. Every one is a feature that
+ * is off (HookEntityOutput throws without FireOutput) or, with gamedata from a
+ * different SourceMod build, a call into the wrong code (docs/game/VENDOR.md).
+ */
+export function failedSigscans(text: string): string[] {
+	const out = new Set<string>();
+	for (const line of text.split(NEWLINE)) {
+		const m = SIGSCAN_FAILED.exec(line);
+		if (m?.groups) {
+			out.add(`${m.groups.ext} ${m.groups.name}`);
+		}
+	}
+	return [...out];
 }
 
 /** Extensions `sm exts list` reports as failed or not running. */

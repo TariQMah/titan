@@ -9,8 +9,13 @@ import { sleep } from "bun";
 import { inspectDatabase } from "./api";
 import type { LiveConfig } from "./config";
 import type { Rcon } from "./rcon";
-import { failedExtensions, parseTestLines, suiteProblems } from "./report";
-import { readConsole, waitForConsole } from "./server";
+import {
+	failedExtensions,
+	failedSigscans,
+	parseTestLines,
+	suiteProblems,
+} from "./report";
+import { readConsole, readErrorLogs, waitForConsole } from "./server";
 
 export interface SuiteContext {
 	cfg: LiveConfig;
@@ -170,6 +175,19 @@ export const SUITES: Suite[] = [
 				failed.length === 0,
 				"no extension failed to load",
 				failed.join("; ")
+			);
+			// SourceMod's own gamedata must match its build (lock.json): a failed
+			// sigscan is a feature that is off, e.g. FireOutput -> HookEntityOutput
+			// throws and titan-law, quests, missions, challenges, contracts fail.
+			const sigscans = failedSigscans(
+				`${readConsole(ctx.cfg)}\n${readErrorLogs(ctx.cfg)}`
+			);
+			check(
+				ctx,
+				"boot",
+				sigscans.length === 0,
+				'every gamedata signature resolves (no "Sigscan for ... failed")',
+				sigscans.join("; ")
 			);
 			await pluginSuite(ctx, "boot", "sm_titantest_boot", 30_000);
 		},

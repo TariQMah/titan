@@ -38,6 +38,10 @@ const TAG_COMMENT = /#\s*\S+/u;
 const WORKSPACE_MANIFEST = /^(?:apps|packages)\/[^/]+\/package\.json$/u;
 const EXACT_VERSION = /^\d+\.\d+\.\d+$/u;
 const SM = "game/tf/addons/sourcemod";
+const AUTO_UPDATE_OFF = /^\s*"DisableAutoUpdate"\s+"yes"/mu;
+const CP_INTO_TF = /\bcp\b[^\n]*"\$tf\//u;
+const SM_OWN_GAMEDATA =
+	/^game\/tf\/addons\/sourcemod\/gamedata\/(?:sm-tf2\.games\.txt|funcommands\.games\.txt|(?:core|sdktools|sdkhooks)\.games(?:\/|\.txt$))/u;
 
 describe("no credentials or vendored binaries are committed", () => {
 	test("server-local credential files are not tracked", () => {
@@ -164,6 +168,59 @@ describe("game vendor pins", () => {
 		expect(game).not.toMatch(CURL_PIPE_TAR);
 		const vendor = read("game/scripts/vendor.sh");
 		expect(vendor).toContain("sha256sum -c");
+	});
+
+	test("the servers run the SourceMod build the plugins are compiled with", () => {
+		const { compiler, sourcemod } = lock.artifacts;
+		expect(sourcemod.version).toBe(compiler.version);
+		expect(sourcemod.file).toBe(compiler.file);
+		expect(sourcemod.sha256).toBe(compiler.sha256);
+	});
+
+	test("the live tests' Windows builds are the locked versions", () => {
+		const win = JSON.parse(read("game/vendor/local-windows.json")) as {
+			artifacts: Record<string, Artifact & { lock: string }>;
+		};
+		for (const artifact of Object.values(win.artifacts)) {
+			expect(artifact.version).toBe(lock.artifacts[artifact.lock]?.version);
+			expect(artifact.file).toContain(artifact.version);
+			expect(artifact.sha256).toMatch(SHA256_HEX);
+		}
+	});
+
+	// SourceMod's own gamedata must match its build: it comes only from the pinned
+	// tarball (lock.json install), and the updater that would replace it with
+	// upstream's newest stays off (13 Dec 2026 crash, docs/game/VENDOR.md).
+	test("SourceMod's own gamedata comes only from the pinned build", () => {
+		const { install } = lock.artifacts.sourcemod as Artifact & {
+			install: string[];
+		};
+		expect(install).toContain("addons/sourcemod/gamedata/sm-tf2.games.txt");
+		expect(install).toContain("addons/sourcemod/gamedata/sdktools.games");
+		expect(install).toContain("addons/sourcemod/gamedata/core.games");
+		expect(TRACKED.filter((path) => SM_OWN_GAMEDATA.test(path))).toEqual([]);
+	});
+
+	test("SourceMod's gamedata auto-update stays off", () => {
+		expect(read(`${SM}/configs/core.cfg`)).toMatch(AUTO_UPDATE_OFF);
+		const setup = read("game/server/setup.sh");
+		expect(setup).toContain('"DisableAutoUpdate"');
+		expect(setup).toContain('tf2_write "$CORE" 644');
+	});
+
+	// A running server maps the runtime .so files: rewriting one in place crashed
+	// the 64-bit server (12-13 Dec 2026). vendor.sh renames changed files into
+	// place; setup.sh stops the game before a runtime change or leaves it pending.
+	test("the runtime is never rewritten under a running server", () => {
+		const vendor = read("game/scripts/vendor.sh");
+		expect(vendor).not.toMatch(CP_INTO_TF);
+		expect(vendor).toContain('mv -f "$tmp" "$tf/$rel"');
+		const setup = read("game/server/setup.sh");
+		expect(setup).toContain("vendor check");
+		expect(setup).toContain("systemctl stop titan-tf2.service");
+		expect(setup.indexOf("systemctl stop titan-tf2.service")).toBeLessThan(
+			setup.indexOf("vendor install")
+		);
 	});
 });
 
