@@ -46,6 +46,17 @@ paths = [
 ]
 
 [[allowlists]]
+# Package patches (patches/*.patch) are git diffs whose index lines carry 40-hex
+# blob ids, which the default sourcegraph-access-token rule takes for a token.
+# Only a whole `index <blob>..<blob> [mode]` line is allowed; (?m) is needed
+# because the "line" target spans the newline. No paths filter on purpose:
+# gitleaks 8.30.1 lets a global allowlist's paths match on their own even with
+# condition = "AND", which would hide everything else in the patch files.
+description = "Git blob ids on the index line of a diff"
+regexTarget = "line"
+regexes = ['''(?m)^\+?index [0-9a-f]{7,64}\.\.[0-9a-f]{7,64}(?: [0-7]{6})?$''']
+
+[[allowlists]]
 description = "Intentional non-secret CI values and test fixtures"
 regexTarget = "line"
 regexes = [
