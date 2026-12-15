@@ -45,7 +45,7 @@ export function blankNews(now: Date = new Date()): NewsFormValues {
 	};
 }
 
-/** Editing keeps everything as it is stored. */
+/** Moving From moves To to a week after it, unless To was set by hand. */ export function withStartsAt(values: NewsFormValues, startsAt: string, endsEdited: boolean): NewsFormValues { if (endsEdited) return { ...values, startsAt }; const from = fromUtcInputValue(startsAt); return { ...values, startsAt, endsAt: Number.isNaN(from.getTime()) ? values.endsAt : toUtcInputValue(new Date(from.getTime() + WEEK_MS)) }; } /** Editing keeps everything as it is stored. */
 export function newsFromRow(row: StaffNewsRow): NewsFormValues {
 	return {
 		body: row.body,
