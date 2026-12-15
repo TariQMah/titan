@@ -260,14 +260,15 @@ jobs:
           bun scripts/release/desktop-assets.ts manifest --dir "$RUNNER_TEMP/assets" \
             --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --version "$VERSION" \
             --base-url "$DOWNLOADS_ORIGIN" --notes "$(cat "$RUNNER_TEMP/meta/notes.md")"
-          cp "$RUNNER_TEMP/assets/release/latest.json" "$RUNNER_TEMP/meta/latest.json"
-          jq '{version, platforms: (.platforms | keys)}' "$RUNNER_TEMP/assets/release/latest.json"
+          rm -rf "$RUNNER_TEMP/publish"
+          mkdir -p "$RUNNER_TEMP/publish"
+          cp -R "$RUNNER_TEMP/assets/release" "$RUNNER_TEMP/publish/release"
+          cp "$RUNNER_TEMP/meta/notes.md" "$RUNNER_TEMP/publish/notes.md"
+          jq '{version, platforms: (.platforms | keys)}' "$RUNNER_TEMP/publish/release/latest.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
-          path: |
-            ${{ runner.temp }}/assets/release
-            ${{ runner.temp }}/meta/notes.md
+          path: ${{ runner.temp }}/publish
           if-no-files-found: error
           retention-days: 7
 
