@@ -12,7 +12,7 @@ import {
 	newsInput,
 	newsRunAgain,
 	shiftUtcInput,
-	WEEK_MS,
+	WEEK_MS, withStartsAt,
 } from "./news-form";
 
 // 1 Dec 2026 07:59 in Singapore is still 30 Nov, 23:59 in UTC.
@@ -47,7 +47,7 @@ describe("in-game news form", () => {
 		});
 	});
 
-	test("editing shows the stored times in UTC, whatever the browser's zone", () => {
+	test("moving From moves To a week after it, unless To was set by hand", () => { const blank = blankNews(NOW); expect(withStartsAt(blank, "2026-12-10T12:00", false).endsAt).toBe("2026-12-17T12:00"); expect(withStartsAt(blank, "2026-12-10T12:00", true).endsAt).toBe(blank.endsAt); }); test("editing shows the stored times in UTC, whatever the browser's zone", () => {
 		expect(newsFromRow(row())).toMatchObject({
 			endsAt: "2026-11-20T18:30",
 			startsAt: "2026-11-13T18:30",
